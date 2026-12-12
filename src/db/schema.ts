@@ -1,6 +1,7 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -15,7 +16,11 @@ import {
 
 /* ---------------------------------------------------------------- enums */
 
-export const roleEnum = pgEnum("role", ["STUDENT", "MENTOR", "EDITOR", "ADMIN"]);
+export const roleEnum = pgEnum("role", ["STUDENT", "MENTOR", "EDITOR", "ADMIN", "INSTRUCTOR"]);
+export const accountTypeEnum = pgEnum("account_type", ["LEARNER", "EXPERT", "INSTITUTION"]);
+export const planEnum = pgEnum("plan", ["FREE", "PRO"]);
+export const verificationStatusEnum = pgEnum("verification_status", ["PENDING", "APPROVED", "REJECTED"]);
+export const idDocumentEnum = pgEnum("id_document", ["NATIONAL_ID", "PASSPORT"]);
 export const contentStatusEnum = pgEnum("content_status", [
   "DRAFT",
   "IN_REVIEW",
@@ -57,6 +62,8 @@ export const inquiryTypeEnum = pgEnum("inquiry_type", [
 ]);
 export const ticketStatusEnum = pgEnum("ticket_status", ["NEW", "IN_PROGRESS", "CLOSED"]);
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
 const id = () => uuid("id").primaryKey().defaultRandom();
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
@@ -76,6 +83,18 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     role: roleEnum("role").notNull().default("STUDENT"),
     privateProgress: boolean("private_progress").notNull().default(false),
+    accountType: accountTypeEnum("account_type").notNull().default("LEARNER"),
+    organisation: text("organisation"),
+    headline: text("headline"),
+    bio: text("bio"),
+    location: text("location"),
+    website: text("website"),
+    phone: text("phone"),
+    avatarId: uuid("avatar_id"),
+    bannerId: uuid("banner_id"),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    plan: planEnum("plan").notNull().default("FREE"),
+    planRequestedAt: timestamp("plan_requested_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],
@@ -112,6 +131,9 @@ export const courses = pgTable(
     isPilot: boolean("is_pilot").notNull().default(false),
     isFeatured: boolean("is_featured").notNull().default(false),
     reviewNote: text("review_note"),
+    bannerId: uuid("banner_id"),
+    /** Feedback from an admin when a submitted course needs changes (shown to the instructor). */
+    reviewFeedback: text("review_feedback"),
     guideResourceId: uuid("guide_resource_id"),
     status: contentStatusEnum("status").notNull().default("DRAFT"),
     ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
@@ -281,6 +303,175 @@ export const certificates = pgTable(
     uniqueIndex("certificates_code_idx").on(t.code),
     uniqueIndex("certificates_user_course_idx").on(t.userId, t.courseId),
   ],
+);
+
+/** Downloadable materials (slides, handouts, PDFs) an instructor attaches to a course. */
+export const courseMaterials = pgTable(
+  "course_materials",
+  {
+    id: id(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    fileUrl: text("file_url").notNull(),
+    format: text("format").notNull(),
+    sizeBytes: integer("size_bytes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("materials_course_idx").on(t.courseId)],
+);
+
+/** End-of-course quiz. Options are stored as an array; `answer` is the index of the correct one. */
+export const quizQuestions = pgTable(
+  "quiz_questions",
+  {
+    id: id(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    prompt: text("prompt").notNull(),
+    options: jsonb("options").$type<string[]>().notNull(),
+    answer: integer("answer").notNull(),
+    explanation: text("explanation").notNull().default(""),
+  },
+  (t) => [index("quiz_course_idx").on(t.courseId)],
+);
+
+export const quizAttempts = pgTable(
+  "quiz_attempts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    answers: jsonb("answers").$type<number[]>().notNull(),
+    score: integer("score").notNull(),
+    total: integer("total").notNull(),
+    passed: boolean("passed").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("attempts_user_course_idx").on(t.userId, t.courseId)],
+);
+
+export const courseRatings = pgTable(
+  "course_ratings",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    stars: integer("stars").notNull(),
+    comment: text("comment"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.courseId] }), index("ratings_course_idx").on(t.courseId)],
+);
+
+/* --------------------------------------------------------------- media */
+
+/**
+ * Images stored in Postgres (avatars, banners, partner logos, ID documents). They are resized in the
+ * browser before upload, so rows stay small. Private rows (ID documents) are never served publicly.
+ */
+export const media = pgTable(
+  "media",
+  {
+    id: id(),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // avatar | banner | course-banner | logo | id-front | id-back | id-selfie
+    contentType: text("content_type").notNull(),
+    data: bytea("data").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    isPrivate: boolean("is_private").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("media_owner_idx").on(t.ownerId)],
+);
+
+export const verificationRequests = pgTable(
+  "verification_requests",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    documentType: idDocumentEnum("document_type").notNull(),
+    legalName: text("legal_name").notNull(),
+    country: text("country").notNull(),
+    frontId: uuid("front_id"),
+    backId: uuid("back_id"),
+    selfieId: uuid("selfie_id"),
+    status: verificationStatusEnum("status").notNull().default("PENDING"),
+    reviewerNote: text("reviewer_note"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("verification_user_idx").on(t.userId), index("verification_status_idx").on(t.status)],
+);
+
+/* ------------------------------------------------ messages and alerts */
+
+/** One conversation per pair of people. userA is always the smaller id, so a pair has exactly one row. */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: id(),
+    userA: uuid("user_a")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    userB: uuid("user_b")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    aReadAt: timestamp("a_read_at", { withTimezone: true }),
+    bReadAt: timestamp("b_read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("conversations_pair_idx").on(t.userA, t.userB),
+    index("conversations_b_idx").on(t.userB),
+  ],
+);
+
+export const messages = pgTable(
+  "messages",
+  {
+    id: id(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    senderId: uuid("sender_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("messages_conversation_idx").on(t.conversationId, t.createdAt)],
+);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    href: text("href"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_user_idx").on(t.userId, t.createdAt)],
 );
 
 /* -------------------------------------------------------------- library */
@@ -473,3 +664,5 @@ export type Course = typeof courses.$inferSelect;
 export type Resource = typeof resources.$inferSelect;
 export type Expert = typeof experts.$inferSelect;
 export type Partner = typeof partners.$inferSelect;
+export type AccountType = (typeof accountTypeEnum.enumValues)[number];
+export type QuizQuestion = typeof quizQuestions.$inferSelect;

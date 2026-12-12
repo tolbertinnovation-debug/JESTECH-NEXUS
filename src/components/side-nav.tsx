@@ -5,7 +5,10 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 import {
   Award,
+  BadgeCheck,
+  Bell,
   BookOpen,
+  CreditCard,
   Download,
   Flag,
   Globe,
@@ -13,13 +16,37 @@ import {
   LayoutDashboard,
   Library,
   Lightbulb,
+  MessageCircle,
   PenLine,
+  Settings,
+  Trophy,
   UserCog,
+  UserRound,
   Users,
 } from "lucide-react";
 import { cx } from "./ui";
 
-const icons = { Award, BookOpen, Download, Flag, Globe, Inbox, LayoutDashboard, Library, Lightbulb, PenLine, UserCog, Users };
+const icons = {
+  Award,
+  BadgeCheck,
+  Bell,
+  BookOpen,
+  CreditCard,
+  Download,
+  Flag,
+  Globe,
+  Inbox,
+  LayoutDashboard,
+  Library,
+  Lightbulb,
+  MessageCircle,
+  PenLine,
+  Settings,
+  Trophy,
+  UserCog,
+  UserRound,
+  Users,
+};
 
 /** Icons are passed by name so server components can configure this client component. */
 export type SideLink = { href: string; label: string; icon: keyof typeof icons; exact?: boolean };

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
 import { ResourceFields } from "@/components/admin-fields";
-import { AdminTitle, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
+import { AdminTitle, NewButton, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
 import { requireUser } from "@/lib/auth";
 import { maxUploadBytes, storageMode } from "@/lib/storage";
 import { formatBytes, licenceLabel } from "@/lib/format";
@@ -27,7 +27,9 @@ async function Library() {
       <AdminTitle
         title="Library"
         intro="Only material JesTech owns, has permission to share, or that is openly licensed may be published. Record the licence for every resource."
-      />
+      >
+        <NewButton label="New resource" />
+      </AdminTitle>
       <Table head={["Resource", "Format", "Licence", "Status"]}>
         {list.map((r) => (
           <tr key={r.id}>
@@ -47,7 +49,7 @@ async function Library() {
           </tr>
         ))}
       </Table>
-      <Panel title="New resource" className="mt-6">
+      <Panel title="New resource" className="mt-6" id="new">
         <p className="mb-4 text-sm text-subtle">
           Upload the file (PDF, EPUB, video or audio) and its link, size and format fill in for you. New resources
           stay drafts until they are published.

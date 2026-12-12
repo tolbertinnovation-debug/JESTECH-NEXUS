@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import { courses, mentorAssignments, submissions, users } from "@/db/schema";
@@ -13,6 +13,17 @@ export async function reviewableStudentIds(user: SessionUser): Promise<string[] 
     .from(mentorAssignments)
     .where(eq(mentorAssignments.mentorId, user.id));
   return rows.map((r) => r.id);
+}
+
+/**
+ * Which submissions this person may review: their assigned students' work, plus any project
+ * submitted to a course they own (instructors review their own learners). null = everything (admins).
+ */
+async function reviewScope(user: SessionUser) {
+  const ids = await reviewableStudentIds(user);
+  if (ids === null) return undefined;
+  const owned = sql`${submissions.courseId} in (select c.id from courses c where c.owner_id = ${user.id})`;
+  return ids.length ? or(inArray(submissions.userId, ids), owned) : owned;
 }
 
 export async function getAssignedStudents(user: SessionUser) {
@@ -34,8 +45,7 @@ export async function getAssignedStudents(user: SessionUser) {
 const student = alias(users, "student");
 
 export async function getReviewQueue(user: SessionUser) {
-  const ids = await reviewableStudentIds(user);
-  if (ids && ids.length === 0) return [];
+  const scope = await reviewScope(user);
   return db
     .select({
       id: submissions.id,
@@ -48,13 +58,13 @@ export async function getReviewQueue(user: SessionUser) {
     .from(submissions)
     .innerJoin(student, eq(student.id, submissions.userId))
     .innerJoin(courses, eq(courses.id, submissions.courseId))
-    .where(ids ? inArray(submissions.userId, ids) : undefined)
+    .where(scope)
     .orderBy(sql`case when ${submissions.status} = 'SUBMITTED' then 0 else 1 end`, desc(submissions.createdAt))
     .limit(100);
 }
 
 export async function getSubmissionForReview(user: SessionUser, id: string) {
-  const ids = await reviewableStudentIds(user);
+  const scope = await reviewScope(user);
   const [row] = await db
     .select({
       id: submissions.id,
@@ -72,7 +82,7 @@ export async function getSubmissionForReview(user: SessionUser, id: string) {
     .from(submissions)
     .innerJoin(student, eq(student.id, submissions.userId))
     .innerJoin(courses, eq(courses.id, submissions.courseId))
-    .where(and(eq(submissions.id, id), ids ? inArray(submissions.userId, ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : undefined))
+    .where(and(eq(submissions.id, id), scope))
     .limit(1);
   return row ?? null;
 }

@@ -9,7 +9,7 @@ const json = (status: number, body: Record<string, unknown>) =>
 
 async function mayUpload() {
   const user = await getCurrentUser();
-  return Boolean(user && can(user.role, "edit_content"));
+  return Boolean(user && (can(user.role, "edit_content") || can(user.role, "author_courses")));
 }
 
 const tooBig = () => `This file is too large. The limit is ${Math.round(maxUploadBytes() / 1024 / 1024)} MB.`;

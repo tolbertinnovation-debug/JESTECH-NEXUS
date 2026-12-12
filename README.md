@@ -24,7 +24,18 @@ Dev accounts (password `nexus-dev-2026`, development only):
 | `admin@nexus.local`   | Admin          |
 | `editor@nexus.local`  | Content editor |
 | `mentor@nexus.local`  | Mentor         |
+| `instructor@nexus.local` | Instructor (expert account) |
 | `student@nexus.local` | Student        |
+
+## What people can do
+
+- **Students** take courses, pass a final quiz, submit a project and earn XP, levels, badges and certificates.
+  They can rate courses, message their instructor, and get notifications.
+- **Experts and institutions** sign up as instructors. In the **Teaching studio** they build courses (banner,
+  lessons, files and a final quiz) and send them for review. JesTech admins publish them. The free plan allows
+  2 courses; Pro is unlimited.
+- Everyone gets a profile (photo and banner), settings (personal info, phone, password), billing, and optional
+  ID verification for a verified badge.
 
 ## Scripts
 

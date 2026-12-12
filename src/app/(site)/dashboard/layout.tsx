@@ -1,16 +1,23 @@
 import { Suspense } from "react";
 import { LogOut } from "lucide-react";
-import { SideNav } from "@/components/side-nav";
+import Link from "next/link";
+import { Avatar, VerifiedMark } from "@/components/avatar";
+import { SideNav, type SideLink } from "@/components/side-nav";
 import { getCurrentUser } from "@/lib/auth";
-import { initials } from "@/lib/format";
 import { roleLabels } from "@/lib/rbac";
 import { logoutAction } from "@/modules/accounts/actions";
 
-const links = [
-  { href: "/dashboard", label: "Overview", icon: "LayoutDashboard" as const, exact: true },
-  { href: "/dashboard/submissions", label: "Submissions", icon: "PenLine" as const },
-  { href: "/dashboard/certificates", label: "Certificates", icon: "Award" as const },
-  { href: "/dashboard/saved", label: "Saved items", icon: "Download" as const },
+const links: SideLink[] = [
+  { href: "/dashboard", label: "Overview", icon: "LayoutDashboard", exact: true },
+  { href: "/dashboard/messages", label: "Messages", icon: "MessageCircle" },
+  { href: "/dashboard/notifications", label: "Notifications", icon: "Bell" },
+  { href: "/dashboard/submissions", label: "Submissions", icon: "PenLine" },
+  { href: "/dashboard/certificates", label: "Certificates", icon: "Award" },
+  { href: "/dashboard/saved", label: "Saved items", icon: "Download" },
+  { href: "/dashboard/profile", label: "Profile", icon: "UserRound" },
+  { href: "/dashboard/verification", label: "Verification", icon: "BadgeCheck" },
+  { href: "/dashboard/billing", label: "Billing", icon: "CreditCard" },
+  { href: "/dashboard/settings", label: "Settings", icon: "Settings" },
 ];
 
 async function Profile() {
@@ -18,15 +25,18 @@ async function Profile() {
   if (!user) return null;
   return (
     <div className="flex items-center gap-3 lg:flex-col lg:text-center">
-      <span
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink font-display font-bold text-brand lg:size-16 lg:text-lg"
-        aria-hidden
-      >
-        {initials(user.name)}
-      </span>
+      <Link href="/dashboard/profile" className="shrink-0" aria-label="Edit profile photo">
+        <Avatar name={user.name} avatarId={user.avatarId} size="sm" className="lg:size-16 lg:text-lg" />
+      </Link>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{user.name}</p>
-        <p className="text-xs text-subtle">{roleLabels[user.role]} account</p>
+        <p className="flex items-center justify-center gap-1 font-semibold max-lg:justify-start">
+          <span className="truncate">{user.name}</span>
+          <VerifiedMark verified={user.verifiedAt} />
+        </p>
+        <p className="text-xs text-subtle">
+          {user.accountType === "INSTITUTION" ? "Institution" : roleLabels[user.role]} account
+          {user.plan === "PRO" ? " · Pro" : ""}
+        </p>
       </div>
       <form action={logoutAction} className="lg:hidden">
         <button type="submit" className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm text-subtle hover:bg-mist">

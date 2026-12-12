@@ -135,3 +135,14 @@
     font-size: inherit;
   }
 }
+
+/* Print: keep brand colours (certificate border, badges) and drop the site chrome. */
+@media print {
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  main {
+    flex: none !important;
+  }
+}

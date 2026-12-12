@@ -23,9 +23,9 @@ export default function Page({ searchParams }: Props) {
       <Suspense fallback={null}>
         <RedirectIfSignedIn searchParams={searchParams} />
       </Suspense>
-      <Card className="w-full max-w-md p-6">
+      <Card className="w-full max-w-2xl p-6">
         <h1 className="text-2xl font-bold">Create your free account</h1>
-        <p className="mt-1 mb-6 text-sm text-subtle">Track progress, earn badges and certificates, and submit projects.</p>
+        <p className="mt-1 mb-6 text-sm text-subtle">Learn new skills, or teach your own courses to learners across Liberia.</p>
         <Suspense fallback={<div className="h-80" aria-busy />}>
           <RegisterForm />
         </Suspense>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
 import { InlineAction, Panel } from "@/components/admin-ui";
@@ -28,14 +28,17 @@ const uuid = /^[0-9a-f-]{36}$/;
 async function LessonEditor({ params, searchParams }: Props) {
   const { id, lessonId } = await params;
   const sp = await searchParams;
-  await requireUser("edit_content", `/admin/courses/${id}`);
+  const user = await requireUser("author_courses", `/admin/courses/${id}`);
   if (!uuid.test(id) || (lessonId !== "new" && !uuid.test(lessonId))) notFound();
 
   const [course, lesson] = await Promise.all([
-    getCourseForEdit(id),
+    getCourseForEdit(id, user),
     lessonId === "new" ? null : getLessonForEdit(lessonId),
   ]);
   if (!course || (lessonId !== "new" && !lesson)) notFound();
+  // The lesson must belong to this course (so a course you own can't be used to open someone else's lesson).
+  if (lesson && !course.modules.some((m) => m.id === lesson.moduleId)) notFound();
+  if (course.modules.length === 0) redirect(`/admin/courses/${id}?error=no-module`);
   const moduleId = lesson?.moduleId ?? (typeof sp.module === "string" ? sp.module : course.modules[0]?.id);
 
   return (
@@ -62,8 +65,8 @@ async function LessonEditor({ params, searchParams }: Props) {
             <Field label="Title" htmlFor="title">
               <Input id="title" name="title" defaultValue={lesson?.title} required />
             </Field>
-            <Field label="Web address (slug)" htmlFor="slug">
-              <Input id="slug" name="slug" defaultValue={lesson?.slug} required />
+            <Field label="Web address" htmlFor="slug" hint="Made from the title if empty">
+              <Input id="slug" name="slug" defaultValue={lesson?.slug} />
             </Field>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">

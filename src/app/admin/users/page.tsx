@@ -2,15 +2,16 @@ import { Suspense } from "react";
 import { AdminTitle, Table, Td } from "@/components/admin-ui";
 import { Badge } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { roleLabels } from "@/lib/rbac";
-import { assignMentorAction, setUserRoleAction } from "@/modules/admin/actions";
+import { VerifiedMark } from "@/components/avatar";
+import { Chip } from "@/components/ui";
+import { roleLabels, roles } from "@/lib/rbac";
+import { assignMentorAction, setUserPlanAction, setUserRoleAction } from "@/modules/admin/actions";
 import { listUsers } from "@/modules/admin/queries";
 
-export const metadata = { title: "Users and roles" };
+export const metadata = { title: "Users and plans" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-const roles = ["STUDENT", "MENTOR", "EDITOR", "ADMIN"] as const;
 const selectCls = "min-h-9 rounded-md border border-line bg-paper px-2 text-sm";
 const btnCls = "min-h-9 rounded-md border border-ink px-2.5 text-xs font-semibold hover:bg-mist";
 
@@ -24,23 +25,45 @@ export default function AdminUsers(props: Props) {
 
 async function Users({ searchParams }: Props) {
   const me = await requireUser("manage_users", "/admin/users");
-  const [list, sp] = await Promise.all([listUsers(), searchParams]);
-  const mentors = list.filter((u) => u.role === "MENTOR" || u.role === "ADMIN");
+  const [all, sp] = await Promise.all([listUsers(), searchParams]);
+  const mentors = all.filter((u) => u.role === "MENTOR" || u.role === "INSTRUCTOR" || u.role === "ADMIN");
+  const filter = typeof sp.filter === "string" ? sp.filter : "all";
+  const list = all.filter((u) =>
+    filter === "requests" ? !!u.planRequestedAt : filter === "teachers" ? u.role !== "STUDENT" : filter === "students" ? u.role === "STUDENT" : true,
+  );
+  const requests = all.filter((u) => u.planRequestedAt).length;
 
   return (
     <>
-      <AdminTitle title="Users and roles" intro="Least privilege: give people only the role they need." />
+      <AdminTitle title="Users and plans" intro="Least privilege: give people only the role they need. Switch plans here after payment is arranged." />
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Chip href="/admin/users" active={filter === "all"}>
+          Everyone ({all.length})
+        </Chip>
+        <Chip href="/admin/users?filter=teachers" active={filter === "teachers"}>
+          Teachers
+        </Chip>
+        <Chip href="/admin/users?filter=students" active={filter === "students"}>
+          Students
+        </Chip>
+        <Chip href="/admin/users?filter=requests" active={filter === "requests"}>
+          Upgrade requests ({requests})
+        </Chip>
+      </div>
       {sp.error === "self" && (
         <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
           You can&apos;t change your own role. Ask another admin.
         </p>
       )}
-      <Table head={["User", "Role", "Mentor", "Joined"]}>
+      <Table head={["User", "Role", "Plan", "Mentor", "Joined"]}>
         {list.map((u) => (
           <tr key={u.id}>
             <Td>
-              <span className="font-semibold">{u.name}</span>
+              <span className="flex items-center gap-1 font-semibold">
+                {u.name} <VerifiedMark verified={u.verifiedAt} />
+              </span>
               <span className="block text-xs text-subtle">{u.email}</span>
+              {u.organisation && <span className="block text-xs text-subtle">Institution: {u.organisation}</span>}
             </Td>
             <Td>
               {u.id === me.id ? (
@@ -62,6 +85,24 @@ async function Users({ searchParams }: Props) {
                     Set
                   </button>
                 </form>
+              )}
+            </Td>
+            <Td>
+              <form action={setUserPlanAction} className="flex gap-1">
+                <input type="hidden" name="id" value={u.id} />
+                <label htmlFor={`plan-${u.id}`} className="sr-only">
+                  Plan for {u.name}
+                </label>
+                <select id={`plan-${u.id}`} name="plan" defaultValue={u.plan} className={selectCls}>
+                  <option value="FREE">Free</option>
+                  <option value="PRO">Pro</option>
+                </select>
+                <button type="submit" className={btnCls}>
+                  Set
+                </button>
+              </form>
+              {u.planRequestedAt && (
+                <Badge className="mt-1">Asked to upgrade {u.planRequestedAt.toLocaleDateString("en-GB")}</Badge>
               )}
             </Td>
             <Td>

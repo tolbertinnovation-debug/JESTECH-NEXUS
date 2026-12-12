@@ -2,6 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
+import { unreadMessageCount } from "@/modules/messages/queries";
+import { unreadNotificationCount } from "@/modules/notifications/queries";
+import { Bell, MessageCircle } from "lucide-react";
+import { Avatar } from "./avatar";
 import { Logo } from "./brand";
 import { SiteNav } from "./site-nav";
 import { ButtonLink } from "./ui";
@@ -20,11 +24,14 @@ async function AccountArea() {
       </>
     );
   }
+  const [alerts, unreadMessages] = await Promise.all([unreadNotificationCount(user.id), unreadMessageCount(user.id)]);
+  const iconLink =
+    "relative inline-flex size-10 items-center justify-center rounded-full text-paper/90 hover:bg-paper/10 hover:text-paper";
   return (
     <>
-      {can(user.role, "edit_content") && (
+      {can(user.role, "author_courses") && (
         <Link href="/admin" className="rounded-md px-3 py-2 text-sm text-paper/90 hover:text-paper">
-          Admin
+          {can(user.role, "edit_content") ? "Admin" : "Studio"}
         </Link>
       )}
       {can(user.role, "review_submissions") && (
@@ -32,10 +39,40 @@ async function AccountArea() {
           Mentor
         </Link>
       )}
-      <ButtonLink href="/dashboard" size="sm">
-        My dashboard
-      </ButtonLink>
+      <Link
+        href="/dashboard/messages"
+        className={iconLink}
+        aria-label={`Messages${unreadMessages ? `, ${unreadMessages} unread` : ""}`}
+      >
+        <MessageCircle className="size-5" aria-hidden />
+        <Count n={unreadMessages} />
+      </Link>
+      <Link
+        href="/dashboard/notifications"
+        className={iconLink}
+        aria-label={`Notifications${alerts ? `, ${alerts} unread` : ""}`}
+      >
+        <Bell className="size-5" aria-hidden />
+        <Count n={alerts} />
+      </Link>
+      <Link
+        href="/dashboard"
+        className="inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 hover:bg-paper/10"
+        aria-label="My dashboard"
+      >
+        <Avatar name={user.name} avatarId={user.avatarId} size="xs" className="ring-2 ring-brand" />
+        <span className="text-sm font-semibold lg:max-xl:sr-only">Dashboard</span>
+      </Link>
     </>
+  );
+}
+
+function Count({ n }: { n: number }) {
+  if (!n) return null;
+  return (
+    <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[0.65rem] font-bold text-ink">
+      {n > 99 ? "99+" : n}
+    </span>
   );
 }
 
@@ -49,7 +86,7 @@ function AccountFallback() {
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-paper/10 bg-ink text-paper">
+    <header className="sticky top-0 z-30 border-b border-paper/10 bg-ink text-paper print:hidden">
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Logo />
         <SiteNav
@@ -71,12 +108,15 @@ const footerColumns = [
       ["/courses", "Courses"],
       ["/library", "Digital library"],
       ["/offline", "Saved on this device"],
+      ["/leaderboard", "Leaderboard"],
+      ["/register?as=expert", "Teach on Nexus"],
     ],
   },
   {
     title: "Connect",
     links: [
       ["/experts", "Experts"],
+      ["/instructors", "Instructors"],
       ["/partners", "Partners"],
       ["/innovation", "Innovation"],
     ],
@@ -94,7 +134,7 @@ const footerColumns = [
 
 export function SiteFooter() {
   return (
-    <footer className="bg-ink text-paper/75">
+    <footer className="bg-ink text-paper/75 print:hidden">
       <div className="container-page grid grid-cols-2 gap-8 py-12 sm:grid-cols-4">
         <div className="col-span-2 sm:col-span-1">
           <Logo className="text-paper" />
@@ -120,7 +160,8 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-paper/10">
         <p className="container-page py-5 text-xs text-paper/55">
-          JesTech Nexus · Built mobile-first for low-bandwidth connections. Lessons and files can be saved for offline use.
+          JesTech Nexus · Built mobile-first for low-bandwidth connections. Lessons and files can be saved for offline
+          use.
         </p>
       </div>
     </footer>

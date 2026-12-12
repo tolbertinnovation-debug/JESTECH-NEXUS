@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
+import { StartConversation } from "@/components/messages";
 import { ReviewForm } from "@/components/review-form";
 import { Card } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -57,6 +58,11 @@ async function Review({ params }: Props) {
       <Card className="mt-4 p-5">
         <ReviewForm id={s.id} defaultFeedback={s.feedback} />
       </Card>
+      <details className="mt-4 rounded-card border border-line bg-paper p-5">
+        <summary className="cursor-pointer font-semibold">Message {s.studentName.split(" ")[0]} directly</summary>
+        <p className="mt-2 mb-3 text-sm text-subtle">For a question or extra help. Your review feedback is sent separately.</p>
+        <StartConversation to={s.userId} name={s.studentName} back={`/mentor/submissions/${s.id}`} />
+      </details>
     </>
   );
 }

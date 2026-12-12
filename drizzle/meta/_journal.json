@@ -43,6 +43,13 @@
       "when": 1795703275502,
       "tag": "0005_app_state",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797115424106,
+      "tag": "0006_instructors_profiles_messaging",
+      "breakpoints": true
     }
   ]
 }

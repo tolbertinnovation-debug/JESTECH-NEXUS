@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
-import { AdminTitle, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
+import { AdminTitle, NewButton, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
 import { Badge, Field, Input, Select, Textarea } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import {
@@ -26,7 +26,9 @@ async function Innovation() {
   const { challenges, items } = await listInnovation();
   return (
     <>
-      <AdminTitle title="Innovation" intro="Challenges, case studies and prototypes. Only verified outcomes are published." />
+      <AdminTitle title="Innovation" intro="Challenges, case studies and prototypes. Only verified outcomes are published.">
+        <NewButton label="New challenge" />
+      </AdminTitle>
 
       <h2 className="mb-3 font-display font-semibold">Challenges</h2>
       <Table head={["Challenge", "Status", "Visibility", "Actions"]}>
@@ -80,14 +82,14 @@ async function Innovation() {
       </Table>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-2">
-        <Panel title="New challenge">
+        <Panel title="New challenge" id="new">
           <AdminForm action={createChallengeAction} submitLabel="Create challenge" resetOnSuccess>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Title" htmlFor="c-title">
                 <Input id="c-title" name="title" required />
               </Field>
-              <Field label="Slug" htmlFor="c-slug">
-                <Input id="c-slug" name="slug" required />
+              <Field label="Web address (optional)" htmlFor="c-slug">
+                <Input id="c-slug" name="slug" placeholder="Made from the title if left empty" />
               </Field>
             </div>
             <Field label="Community" htmlFor="c-community">

@@ -6,6 +6,7 @@ Sign in, then open **Admin** from the top menu. What you see depends on your rol
 | --- | --- |
 | Student | Enrol, track progress, submit projects, earn points, badges and certificates |
 | Mentor | Review assigned students' submissions in **Mentor workspace** |
+| Instructor | Experts and institutions. Build their own courses in the **Teaching studio**, send them for review, review projects for their courses and message their learners |
 | Content editor | Create and edit courses, lessons and library resources; send them for review |
 | Admin | All of the above, plus publish, approve experts and partners, manage inquiries, users and roles |
 
@@ -79,4 +80,53 @@ Reports of outdated material arrive in **Issue reports**. Correct the content, t
 In **Users and roles**, assign each student to a mentor. Mentors see their students' submissions and either
 **Approve** them or **Request changes**, with written feedback.
 
-A certificate is issued automatically when a student has finished every lesson and has an approved project.
+Instructors automatically review projects submitted to the courses they own.
+
+A certificate is issued automatically when a student has finished every lesson, passed the final quiz (if the
+course has one) and has an approved project.
+
+## Instructor courses
+
+People who sign up as an **Expert** or an **Institution** become instructors. Admins get a notification for each
+new instructor and each course sent for review.
+
+1. Open the course from **Courses** (courses in review are listed first, Pro instructors first).
+2. Check the lessons, files and quiz. Instructors cannot set the reviewer, pilot or featured fields: you can.
+3. Press **Publish**, or write notes under **Review decision** and press **Request changes**. The instructor
+   is notified either way.
+
+If an instructor edits a published course, you are notified so you can check the change.
+
+You can still create and manage any course yourself, for teachers who don't have time.
+
+## Final quiz
+
+Each course can have a final quiz (under **Final quiz** on the course page). Learners take it after the last
+lesson. They need 70% to pass, and must pass before they can submit the project. Correct answers and
+explanations are only shown after a pass.
+
+## Plans and billing
+
+Free instructors can create 2 courses. **Pro** ($5/month) is unlimited. Online payment is not connected yet, so
+an upgrade request sends you a notification. Arrange payment with the person (mobile money or bank transfer),
+then set their plan in **Users and plans**. Users with a pending request show an **Upgrade requested** badge.
+
+## ID verification
+
+Users can send a National ID (front and back) or a passport, plus a passport-style photo, from
+**Dashboard → Verification**. Requests arrive in **ID verification**. Only admins can see the images.
+
+- **Approve** gives the user a verified badge everywhere their name appears.
+- **Reject** needs a short reason, which is sent to the user.
+
+The ID images are deleted as soon as you decide. Only the decision is kept.
+
+## Messages and notifications
+
+Students can message instructors and staff, but not other students. Each conversation is one-to-one. The bell
+icon shows new notifications: new instructors, courses to review, submissions, upgrades and verifications.
+
+## WhatsApp button
+
+Set `WHATSAPP_NUMBER` in Vercel (digits only, with the country code, e.g. `231770000000`) to show a floating
+**Chat on WhatsApp** button on every public page. Leave it empty to hide the button.

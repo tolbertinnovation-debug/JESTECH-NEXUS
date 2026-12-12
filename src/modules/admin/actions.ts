@@ -2,12 +2,13 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, max } from "drizzle-orm";
+import { and, count, eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import {
   auditLog,
   challenges,
+  courseMaterials,
   courseModules,
   courses,
   experts,
@@ -16,13 +17,18 @@ import {
   issueReports,
   lessons,
   mentorAssignments,
+  media,
   partners,
+  quizQuestions,
   resources,
   users,
   type Role,
 } from "@/db/schema";
 import { requireUser, type SessionUser } from "@/lib/auth";
-import { can, type Action } from "@/lib/rbac";
+import { slugify } from "@/lib/format";
+import { courseLimit, PLANS } from "@/lib/plans";
+import { can, roles, type Action } from "@/lib/rbac";
+import { notify, notifyAdmins } from "@/modules/notifications/notify";
 
 export type ActionState = { ok?: boolean; message?: string; errors?: string[] };
 
@@ -34,6 +40,46 @@ async function guard(action: Action) {
 
 async function audit(actor: SessionUser, action: string, entity: string, entityId?: string, detail?: unknown) {
   await db.insert(auditLog).values({ actorId: actor.id, action, entity, entityId, detail: detail ?? null });
+}
+
+/**
+ * Editors and admins may edit any course. Instructors may edit only courses they own.
+ * Returns the course (or redirects away) so callers can't touch someone else's work.
+ */
+async function courseGuard(courseId: string) {
+  const user = await requireUser("author_courses");
+  const [c] = await db
+    .select({ id: courses.id, ownerId: courses.ownerId, title: courses.title, status: courses.status, slug: courses.slug })
+    .from(courses)
+    .where(eq(courses.id, courseId))
+    .limit(1);
+  if (!c || (!can(user.role, "edit_content") && c.ownerId !== user.id)) redirect("/admin/courses");
+  return { user, course: c };
+}
+
+async function moduleInCourse(moduleId: string, courseId: string) {
+  const [m] = await db
+    .select({ id: courseModules.id })
+    .from(courseModules)
+    .where(and(eq(courseModules.id, moduleId), eq(courseModules.courseId, courseId)))
+    .limit(1);
+  return !!m;
+}
+
+async function lessonInCourse(lessonId: string, courseId: string) {
+  const [l] = await db
+    .select({ id: lessons.id })
+    .from(lessons)
+    .innerJoin(courseModules, eq(courseModules.id, lessons.moduleId))
+    .where(and(eq(lessons.id, lessonId), eq(courseModules.courseId, courseId)))
+    .limit(1);
+  return !!l;
+}
+
+/** Empty web address? Make one from the title. */
+function withSlug(raw: Record<string, FormDataEntryValue>, from = "title") {
+  const v = typeof raw.slug === "string" ? raw.slug.trim() : "";
+  return v ? raw : { ...raw, slug: slugify(String(raw[from] ?? "")) };
 }
 
 function fail(error: z.ZodError): ActionState {
@@ -84,30 +130,65 @@ const courseSchema = z.object({
   reviewNote: optionalText(400),
   reviewedBy: optionalText(160),
   guideResourceId: z.uuid().optional().or(z.literal("")).transform((v) => v || null),
+  bannerId: z.uuid().optional().or(z.literal("")).transform((v) => v || null),
   isPilot: checkbox,
   isFeatured: checkbox,
 });
 
+const adminOnlyCourseFields = ["isPilot", "isFeatured", "reviewedBy", "reviewNote", "guideResourceId"] as const;
+
 export async function saveCourseAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await guard("edit_content");
-  const parsed = courseSchema.safeParse(Object.fromEntries(fd));
+  const user = await requireUser("author_courses");
+  const parsed = courseSchema.safeParse(withSlug(Object.fromEntries(fd)));
   if (!parsed.success) return fail(parsed.error);
-  const { id, ...data } = parsed.data;
+  const { id, bannerId, ...rest } = parsed.data;
+  const isEditor = can(user.role, "edit_content");
+  // Instructors can't set featured/pilot flags or the reviewer box; those stay as the admin left them.
+  const data: Partial<typeof rest> = { ...rest };
+  if (!isEditor) for (const k of adminOnlyCourseFields) delete data[k];
+  if (bannerId) {
+    const [img] = await db
+      .select({ id: media.id })
+      .from(media)
+      .where(and(eq(media.id, bannerId), eq(media.kind, "course-banner"), eq(media.ownerId, user.id)));
+    if (!img) return { errors: ["Banner: please upload the image again"] };
+  }
+
   let courseId = id || undefined;
   try {
     if (courseId) {
-      await db.update(courses).set(data).where(eq(courses.id, courseId));
+      const { course } = await courseGuard(courseId);
+      await db
+        .update(courses)
+        .set({ ...data, ...(bannerId ? { bannerId } : {}) })
+        .where(eq(courses.id, courseId));
+      if (!isEditor && course.status === "PUBLISHED")
+        await notifyAdmins({ kind: "course-updated", title: `${user.name} updated a live course: ${course.title}`, href: `/admin/courses/${courseId}` });
     } else {
-      const [row] = await db.insert(courses).values({ ...data, ownerId: user.id }).returning({ id: courses.id });
+      if (!isEditor) {
+        const [{ n }] = (await db.select({ n: count() }).from(courses).where(eq(courses.ownerId, user.id))) as [{ n: number }];
+        const limit = courseLimit(user.plan);
+        if (n >= limit)
+          return {
+            errors: [
+              `Your ${PLANS[user.plan].name} plan includes ${limit} courses. Upgrade to Pro in Billing to add more.`,
+            ],
+          };
+      }
+      const [row] = await db
+        .insert(courses)
+        .values({ ...rest, ...(isEditor ? {} : { isPilot: false, isFeatured: false, reviewedBy: null, reviewNote: null, guideResourceId: null }), bannerId: bannerId ?? null, ownerId: user.id })
+        .returning({ id: courses.id });
       courseId = row!.id;
     }
   } catch (e) {
-    if (isUniqueViolation(e)) return { errors: ["Slug: another course already uses this web address"] };
+    if (isUniqueViolation(e)) return { errors: ["Web address: another course already uses this. Try a different one."] };
     throw e;
   }
   await audit(user, id ? "course.update" : "course.create", "course", courseId);
   updateTag("courses");
   if (!id) redirect(`/admin/courses/${courseId}`);
+  revalidatePath(`/admin/courses/${courseId}`);
   return { ok: true, message: "Course saved." };
 }
 
@@ -122,23 +203,60 @@ function allowedStatus(user: SessionUser, status: string) {
 }
 
 export async function setCourseStatusAction(fd: FormData) {
-  const user = await guard("edit_content");
   const { id, status } = statusFlow.parse(Object.fromEntries(fd));
+  const { user, course } = await courseGuard(id);
   if (!allowedStatus(user, status)) return;
+  if (status === "IN_REVIEW") {
+    const [{ n }] = (await db
+      .select({ n: count() })
+      .from(lessons)
+      .innerJoin(courseModules, eq(courseModules.id, lessons.moduleId))
+      .where(eq(courseModules.courseId, id))) as [{ n: number }];
+    if (n === 0) redirect(`/admin/courses/${id}?error=no-lessons`);
+  }
   await db
     .update(courses)
-    .set({ status, publishedAt: status === "PUBLISHED" ? new Date() : undefined })
+    .set({
+      status,
+      publishedAt: status === "PUBLISHED" ? new Date() : undefined,
+      ...(status === "IN_REVIEW" || status === "PUBLISHED" ? { reviewFeedback: null } : {}),
+    })
     .where(eq(courses.id, id));
   await audit(user, `course.status.${status.toLowerCase()}`, "course", id);
+  if (status === "IN_REVIEW")
+    await notifyAdmins({ kind: "course-review", title: `Course to review: ${course.title}`, body: `Sent by ${user.name}`, href: `/admin/courses/${id}` });
+  if (course.ownerId && course.ownerId !== user.id && (status === "PUBLISHED" || status === "ARCHIVED"))
+    await notify(course.ownerId, {
+      kind: "course-status",
+      title: status === "PUBLISHED" ? `Your course is live: ${course.title}` : `Your course was archived: ${course.title}`,
+      body: status === "PUBLISHED" ? "Share it with your community so learners can find it." : null,
+      href: status === "PUBLISHED" ? `/courses/${course.slug}` : `/admin/courses/${id}`,
+    });
+  updateTag("courses");
+  revalidatePath("/admin", "layout");
+}
+
+/** Admin sends a submitted course back to its author with notes. */
+export async function requestCourseChangesAction(fd: FormData) {
+  const user = await guard("publish_content");
+  const d = z.object({ id: z.uuid(), feedback: z.string().trim().min(5).max(2000) }).parse(Object.fromEntries(fd));
+  const [c] = await db
+    .update(courses)
+    .set({ status: "DRAFT", reviewFeedback: d.feedback })
+    .where(eq(courses.id, d.id))
+    .returning({ ownerId: courses.ownerId, title: courses.title });
+  await audit(user, "course.changes_requested", "course", d.id);
+  if (c?.ownerId && c.ownerId !== user.id)
+    await notify(c.ownerId, { kind: "course-status", title: `Changes requested: ${c.title}`, body: d.feedback, href: `/admin/courses/${d.id}` });
   updateTag("courses");
   revalidatePath("/admin", "layout");
 }
 
 export async function addModuleAction(fd: FormData) {
-  const user = await guard("edit_content");
   const { courseId, title } = z
     .object({ courseId: z.uuid(), title: z.string().trim().min(2).max(160) })
     .parse(Object.fromEntries(fd));
+  const { user } = await courseGuard(courseId);
   const [{ pos }] = (await db
     .select({ pos: max(courseModules.position) })
     .from(courseModules)
@@ -150,8 +268,8 @@ export async function addModuleAction(fd: FormData) {
 }
 
 export async function deleteModuleAction(fd: FormData) {
-  const user = await guard("edit_content");
   const { id, courseId } = z.object({ id: z.uuid(), courseId: z.uuid() }).parse(Object.fromEntries(fd));
+  const { user } = await courseGuard(courseId);
   await db.delete(courseModules).where(and(eq(courseModules.id, id), eq(courseModules.courseId, courseId)));
   await audit(user, "module.delete", "course", courseId, { moduleId: id });
   updateTag("courses");
@@ -177,10 +295,12 @@ const lessonSchema = z.object({
 });
 
 export async function saveLessonAction(_p: ActionState, fd: FormData): Promise<ActionState> {
-  const user = await guard("edit_content");
-  const parsed = lessonSchema.safeParse(Object.fromEntries(fd));
+  const parsed = lessonSchema.safeParse(withSlug(Object.fromEntries(fd)));
   if (!parsed.success) return fail(parsed.error);
   const { id, courseId, ...data } = parsed.data;
+  const { user } = await courseGuard(courseId);
+  if (!(await moduleInCourse(data.moduleId, courseId)) || (id && !(await lessonInCourse(id, courseId))))
+    return { errors: ["Module: choose a module from this course"] };
   for (const u of [data.videoUrl, data.videoPoster, data.videoCaptions]) {
     if (u && !(u.startsWith("/") || u.startsWith("https://"))) return { errors: ["Video links must start with https:// or /"] };
   }
@@ -206,12 +326,89 @@ export async function saveLessonAction(_p: ActionState, fd: FormData): Promise<A
 }
 
 export async function deleteLessonAction(fd: FormData) {
-  const user = await guard("edit_content");
   const { id, courseId } = z.object({ id: z.uuid(), courseId: z.uuid() }).parse(Object.fromEntries(fd));
+  const { user } = await courseGuard(courseId);
+  if (!(await lessonInCourse(id, courseId))) redirect(`/admin/courses/${courseId}`);
   await db.delete(lessons).where(eq(lessons.id, id));
   await audit(user, "lesson.delete", "lesson", id);
   updateTag("courses");
   redirect(`/admin/courses/${courseId}`);
+}
+
+/* ------------------------------------------------- materials and quizzes */
+
+const materialSchema = z.object({
+  courseId: z.uuid(),
+  title: z.string().trim().min(2, "give the file a title").max(160),
+  fileUrl: z
+    .string()
+    .trim()
+    .min(1, "upload a file first")
+    .max(500)
+    .refine((u) => u.startsWith("/uploads/") || u.startsWith("https://"), "upload a file first"),
+  format: z.string().trim().max(20).default("FILE"),
+  sizeBytes: z.preprocess((v) => (v === "" || v == null ? null : Number(v)), z.number().int().min(0).max(2_000_000_000).nullable()),
+});
+
+export async function addMaterialAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const parsed = materialSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return fail(parsed.error);
+  const { user } = await courseGuard(parsed.data.courseId);
+  await db.insert(courseMaterials).values({ ...parsed.data, format: parsed.data.format || "FILE" });
+  await audit(user, "material.create", "course", parsed.data.courseId, { title: parsed.data.title });
+  updateTag("courses");
+  revalidatePath(`/admin/courses/${parsed.data.courseId}`);
+  return { ok: true, message: "File added to the course." };
+}
+
+export async function deleteMaterialAction(fd: FormData) {
+  const { id, courseId } = z.object({ id: z.uuid(), courseId: z.uuid() }).parse(Object.fromEntries(fd));
+  const { user } = await courseGuard(courseId);
+  await db.delete(courseMaterials).where(and(eq(courseMaterials.id, id), eq(courseMaterials.courseId, courseId)));
+  await audit(user, "material.delete", "course", courseId, { materialId: id });
+  updateTag("courses");
+  revalidatePath(`/admin/courses/${courseId}`);
+}
+
+const questionSchema = z
+  .object({
+    id: z.uuid().optional().or(z.literal("")),
+    courseId: z.uuid(),
+    prompt: z.string().trim().min(5, "write the question").max(500),
+    options: lines.pipe(z.array(z.string().max(200)).min(2, "give at least 2 answers").max(6, "use at most 6 answers")),
+    answer: z.coerce.number().int().min(1, "pick the correct answer"),
+    explanation: z.string().trim().max(600).default(""),
+  })
+  .refine((d) => d.answer <= d.options.length, { path: ["answer"], message: "the correct answer must be one of the options" });
+
+export async function saveQuestionAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  const parsed = questionSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return fail(parsed.error);
+  const { id, courseId, answer, ...q } = parsed.data;
+  const { user } = await courseGuard(courseId);
+  const values = { ...q, answer: answer - 1 };
+  if (id) {
+    await db.update(quizQuestions).set(values).where(and(eq(quizQuestions.id, id), eq(quizQuestions.courseId, courseId)));
+  } else {
+    const [{ pos }] = (await db
+      .select({ pos: max(quizQuestions.position) })
+      .from(quizQuestions)
+      .where(eq(quizQuestions.courseId, courseId))) as [{ pos: number | null }];
+    await db.insert(quizQuestions).values({ ...values, courseId, position: (pos ?? 0) + 1 });
+  }
+  await audit(user, id ? "quiz.update" : "quiz.create", "course", courseId);
+  updateTag("courses");
+  revalidatePath(`/admin/courses/${courseId}`);
+  return { ok: true, message: id ? "Question saved." : "Question added." };
+}
+
+export async function deleteQuestionAction(fd: FormData) {
+  const { id, courseId } = z.object({ id: z.uuid(), courseId: z.uuid() }).parse(Object.fromEntries(fd));
+  const { user } = await courseGuard(courseId);
+  await db.delete(quizQuestions).where(and(eq(quizQuestions.id, id), eq(quizQuestions.courseId, courseId)));
+  await audit(user, "quiz.delete", "course", courseId);
+  updateTag("courses");
+  revalidatePath(`/admin/courses/${courseId}`);
 }
 
 /* -------------------------------------------------------------- library */
@@ -239,7 +436,7 @@ const resourceSchema = z.object({
 
 export async function saveResourceAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await guard("edit_content");
-  const parsed = resourceSchema.safeParse(Object.fromEntries(fd));
+  const parsed = resourceSchema.safeParse(withSlug(Object.fromEntries(fd)));
   if (!parsed.success) return fail(parsed.error);
   const { id, ...data } = parsed.data;
   for (const u of [data.fileUrl, data.readOnlineUrl]) {
@@ -282,7 +479,7 @@ const expertSchema = z.object({
 
 export async function createExpertAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await guard("manage_listings");
-  const parsed = expertSchema.safeParse(Object.fromEntries(fd));
+  const parsed = expertSchema.safeParse(withSlug(Object.fromEntries(fd), "name"));
   if (!parsed.success) return fail(parsed.error);
   try {
     const [row] = await db.insert(experts).values(parsed.data).returning({ id: experts.id });
@@ -367,7 +564,7 @@ const challengeSchema = z.object({
 
 export async function createChallengeAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await guard("manage_listings");
-  const parsed = challengeSchema.safeParse(Object.fromEntries(fd));
+  const parsed = challengeSchema.safeParse(withSlug(Object.fromEntries(fd)));
   if (!parsed.success) return fail(parsed.error);
   try {
     const [row] = await db.insert(challenges).values(parsed.data).returning({ id: challenges.id });
@@ -454,7 +651,7 @@ export async function updateIssueAction(fd: FormData) {
 export async function setUserRoleAction(fd: FormData) {
   const user = await guard("manage_users");
   const d = z
-    .object({ id: z.uuid(), role: z.enum(["STUDENT", "MENTOR", "EDITOR", "ADMIN"]) })
+    .object({ id: z.uuid(), role: z.enum(roles) })
     .parse(Object.fromEntries(fd));
   if (d.id === user.id) redirect("/admin/users?error=self"); // prevent locking yourself out
   await db.update(users).set({ role: d.role as Role }).where(eq(users.id, d.id));
@@ -468,9 +665,24 @@ export async function assignMentorAction(fd: FormData) {
   await db.delete(mentorAssignments).where(eq(mentorAssignments.studentId, d.studentId));
   if (d.mentorId) {
     const [m] = await db.select({ role: users.role }).from(users).where(eq(users.id, d.mentorId));
-    if (m && (m.role === "MENTOR" || m.role === "ADMIN"))
+    if (m && (m.role === "MENTOR" || m.role === "INSTRUCTOR" || m.role === "ADMIN"))
       await db.insert(mentorAssignments).values({ mentorId: d.mentorId, studentId: d.studentId });
   }
   await audit(user, "user.mentor", "user", d.studentId, { mentorId: d.mentorId || null });
+  revalidatePath("/admin/users");
+}
+
+export async function setUserPlanAction(fd: FormData) {
+  const user = await guard("manage_users");
+  const d = z.object({ id: z.uuid(), plan: z.enum(["FREE", "PRO"]) }).parse(Object.fromEntries(fd));
+  const [prev] = await db.select({ plan: users.plan }).from(users).where(eq(users.id, d.id));
+  await db.update(users).set({ plan: d.plan, planRequestedAt: null }).where(eq(users.id, d.id));
+  await audit(user, "user.plan", "user", d.id, { plan: d.plan });
+  if (prev && prev.plan !== d.plan)
+    await notify(d.id, {
+      kind: "plan",
+      title: d.plan === "PRO" ? "Your account is now on the Pro plan" : "Your account is now on the Free plan",
+      href: "/dashboard/billing",
+    });
   revalidatePath("/admin/users");
 }
