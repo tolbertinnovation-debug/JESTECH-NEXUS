@@ -22,11 +22,17 @@ function useNext() {
 
 export function LoginForm() {
   const next = useNext();
+  const created = useSearchParams().get("created") === "1";
   const [state, action, pending] = useActionState<AuthState, FormData>(loginAction, {});
   const e = state.errors ?? {};
   return (
     <form action={action} onSubmit={keepValuesOnSubmit(action)} className="space-y-4" noValidate>
       <input type="hidden" name="next" value={next ?? ""} />
+      {created && !e.form && (
+        <p role="status" className="rounded-md bg-brand-tint p-3 text-sm font-medium">
+          Your account is ready! Log in with the email and password you just chose.
+        </p>
+      )}
       {e.form && (
         <p role="alert" className="rounded-md bg-red-50 p-3 text-sm font-medium text-red-800">
           {e.form}

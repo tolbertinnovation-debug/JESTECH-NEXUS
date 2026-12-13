@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { FilterGroup, flatParams } from "@/components/filters";
 import { InquiryForm } from "@/components/inquiry-form";
 import { Badge, Card, EmptyState, PageHeader, buttonClass } from "@/components/ui";
-import { initials } from "@/lib/format";
+import { Avatar } from "@/components/avatar";
 import { EXPERT_AREAS, getApprovedExperts, getExpertOptions } from "@/modules/directory/queries";
 
 export const metadata: Metadata = {
@@ -55,9 +55,7 @@ async function ExpertList({ searchParams }: Props) {
         <ul className="mt-6 space-y-3">
           {list.map((x) => (
             <li key={x.id} className="flex flex-col gap-4 rounded-card border border-line p-4 sm:flex-row sm:items-center">
-              <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-ink font-display font-bold text-brand" aria-hidden>
-                {initials(x.name)}
-              </span>
+              <Avatar name={x.name} avatarId={x.photoId} size="md" />
               <div className="flex-1">
                 <h2 className="font-display font-semibold">{x.name}</h2>
                 <p className="text-sm text-subtle">{x.title}</p>

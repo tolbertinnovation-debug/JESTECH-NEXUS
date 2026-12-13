@@ -103,6 +103,12 @@ const learner = await learnerCtx.newPage();
   await learner.getByLabel("Email").fill(email);
   await learner.getByLabel("Password").fill("a-strong-password");
   await learner.getByRole("button", { name: "Create free account" }).click();
+  // New accounts log in themselves, then return to the course.
+  await learner.waitForURL(/\/login\?created=1/);
+  check(await visible(learner.getByText(/Your account is ready/)), "sign-up asks the new user to log in");
+  await learner.getByLabel("Email").fill(email);
+  await learner.getByLabel("Password").fill("a-strong-password");
+  await learner.getByRole("button", { name: "Log in" }).click();
   await learner.waitForURL(/\/courses\/grow-cassava/);
   await learner.getByRole("button", { name: "Enrol free" }).click();
   await learner.getByText("Your progress").waitFor();
@@ -200,11 +206,26 @@ const learner = await learnerCtx.newPage();
   await login(mentor, "mentor@nexus.local");
   await mentor.goto(`${BASE}/mentor`);
   await shot(mentor, "desktop-mentor");
-  await mentor.getByRole("link", { name: /Test Learner/ }).first().click();
+  await mentor.getByRole("link", { name: /^Test Learner/ }).first().click();
   await mentor.getByLabel("Feedback").fill("Clear plan. Good spacing and timing — well done.");
   await mentor.getByRole("button", { name: "Approve" }).click();
   await mentor.waitForURL(/\/mentor\?reviewed=1/, { waitUntil: "domcontentloaded" });
   check(true, "mentor approved submission");
+
+  // Mentors and students can start conversations from "New message".
+  await mentor.goto(`${BASE}/dashboard/messages/new`);
+  const contacts = mentor.getByRole("list", { name: "People you can message" });
+  check(await visible(contacts.getByText("Your student").first()), "mentor sees assigned students under New message");
+  const studentRow = contacts.locator("li").filter({ hasText: "Test Learner" });
+  await studentRow.locator("summary").click();
+  await studentRow.getByLabel("Message Test Learner").fill("Great work on your plot plan!");
+  await studentRow.getByRole("button", { name: "Send message" }).click();
+  await mentor.waitForURL(/\/dashboard\/messages\/[0-9a-f-]{36}/);
+  check(true, "mentor messaged a student");
+  await learner.goto(`${BASE}/dashboard/messages/new`);
+  const learnerContacts = learner.getByRole("list", { name: "People you can message" });
+  check(await visible(learnerContacts.getByText("Your mentor")), "student sees their mentor under New message");
+  check(await visible(learnerContacts.getByText("JesTech team").first()), "student can message the JesTech team");
 
   await learner.goto(`${BASE}/dashboard/certificates`);
   const certLink = learner.getByRole("link", { name: "How to Grow Cassava" });
@@ -335,6 +356,10 @@ const learner = await learnerCtx.newPage();
   await teacher.getByLabel("Email").fill(teacherEmail);
   await teacher.getByLabel("Password").fill("a-strong-password");
   await teacher.getByRole("button", { name: "Create free account" }).click();
+  await teacher.waitForURL(/\/login\?created=1/);
+  await teacher.getByLabel("Email").fill(teacherEmail);
+  await teacher.getByLabel("Password").fill("a-strong-password");
+  await teacher.getByRole("button", { name: "Log in" }).click();
   await teacher.waitForURL(/\/admin\/courses\?welcome=1/, { waitUntil: "domcontentloaded" });
   check(await visible(teacher.getByText("Teaching studio").first()), "expert sign-up opens the teaching studio");
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { AdminTitle, Table, Td } from "@/components/admin-ui";
 import { Badge } from "@/components/ui";
@@ -64,6 +65,14 @@ async function Users({ searchParams }: Props) {
               </span>
               <span className="block text-xs text-subtle">{u.email}</span>
               {u.organisation && <span className="block text-xs text-subtle">Institution: {u.organisation}</span>}
+              {u.id !== me.id && (
+                <Link
+                  href={`/dashboard/messages/new?q=${encodeURIComponent(u.email)}&to=${u.id}#contact-${u.id}`}
+                  className="mt-1 inline-block text-xs font-semibold text-brand-ink underline"
+                >
+                  Message
+                </Link>
+              )}
             </Td>
             <Td>
               {u.id === me.id ? (

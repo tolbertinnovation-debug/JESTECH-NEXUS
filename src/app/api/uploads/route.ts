@@ -40,7 +40,7 @@ export async function POST(request: Request) {
         body,
         onBeforeGenerateToken: async (pathname) => {
           if (!(await mayUpload())) throw new Error("Not allowed");
-          if (!pathname.startsWith("library/") || !uploadTypeOf(pathname, "")) throw new Error(wrongType);
+          if (!/^(library|lessons)\//.test(pathname) || !uploadTypeOf(pathname, "")) throw new Error(wrongType);
           return {
             allowedContentTypes: Object.keys(UPLOAD_TYPES),
             maximumSizeInBytes: maxUploadBytes(),

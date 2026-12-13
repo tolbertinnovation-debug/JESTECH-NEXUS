@@ -5,6 +5,8 @@ export const IMAGE_KINDS = {
   banner: { maxWidth: 1584, maxHeight: 396, private: false, label: "Banner" },
   "course-banner": { maxWidth: 1600, maxHeight: 900, private: false, label: "Course banner" },
   logo: { maxWidth: 600, maxHeight: 600, private: false, label: "Logo" },
+  photo: { maxWidth: 600, maxHeight: 600, private: false, label: "Photo" },
+  cover: { maxWidth: 1600, maxHeight: 900, private: false, label: "Cover image" },
   "id-front": { maxWidth: 1800, maxHeight: 1800, private: true, label: "ID (front)" },
   "id-back": { maxWidth: 1800, maxHeight: 1800, private: true, label: "ID (back)" },
   "id-selfie": { maxWidth: 1200, maxHeight: 1200, private: true, label: "Passport-size photo" },

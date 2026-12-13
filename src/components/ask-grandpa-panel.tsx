@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { MessageCircleQuestion, RotateCcw, Send, Square, X } from "lucide-react";
+import { RotateCcw, Send, Square, X } from "lucide-react";
 import type { AskGrandpaProps } from "./ask-grandpa";
 import { Markdown } from "./markdown";
 import { cx } from "./ui";
@@ -120,9 +120,8 @@ export default function AskGrandpaPanel(props: AskGrandpaProps & { onClose: () =
       className="fixed inset-x-0 bottom-0 z-50 flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl border border-line bg-paper shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:h-[min(640px,85dvh)] sm:w-[400px] sm:rounded-2xl print:hidden"
     >
       <header className="flex items-center gap-3 bg-ink px-4 py-3 text-paper">
-        <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-ink" aria-hidden>
-          <MessageCircleQuestion className="size-5" />
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- tiny static avatar */}
+        <img src="/grandpa.webp" alt="" width={44} height={44} className="size-11 shrink-0 rounded-full bg-brand object-cover ring-2 ring-brand" />
         <div className="min-w-0 flex-1">
           <p className="font-display font-semibold">Ask Grandpa</p>
           <p className="truncate text-xs text-paper/70">AI tutor · {topic}</p>
@@ -147,8 +146,8 @@ export default function AskGrandpaPanel(props: AskGrandpaProps & { onClose: () =
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
         <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-mist px-3.5 py-2.5 text-sm">
-          Hello! I&apos;m <strong>Grandpa</strong>, your AI tutor. Ask me anything about <strong>{topic}</strong>, and I&apos;ll explain it
-          simply.
+          Hello my pekin! I&apos;m <strong>Grandpa</strong>, your AI tutor. Ask me anything about <strong>{topic}</strong>, and we
+          will learn it small small together.
         </div>
         {messages.length === 0 && (
           <div className="flex flex-wrap gap-2" aria-label="Suggested questions">

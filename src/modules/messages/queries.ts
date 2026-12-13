@@ -1,10 +1,14 @@
 import "server-only";
-import { and, count, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { conversations, messages, notifications, users } from "@/db/schema";
+import { conversations, courses, enrollments, mentorAssignments, messages, notifications, users } from "@/db/schema";
+import type { SessionUser } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 
 /** Students can message instructors, mentors and staff; staff can message anyone. Students can't cold-message each other. */
-export { canStartConversation } from "@/lib/rbac";
+import { canStartConversation } from "@/lib/rbac";
+
+export { canStartConversation };
 
 export const pair = (x: string, y: string) => (x < y ? ([x, y] as const) : ([y, x] as const));
 
@@ -101,3 +105,88 @@ export async function recentSentCount(userId: string, since: Date) {
   return r?.n ?? 0;
 }
 
+
+export type Contact = {
+  id: string;
+  name: string;
+  organisation: string | null;
+  avatarId: string | null;
+  verifiedAt: Date | null;
+  role: string;
+  reason: string;
+};
+
+const contactCols = {
+  id: users.id,
+  name: users.name,
+  organisation: users.organisation,
+  avatarId: users.avatarId,
+  verifiedAt: users.verifiedAt,
+  role: users.role,
+};
+
+/**
+ * People this user can start a conversation with, and why:
+ * students see their mentors, their course instructors and the JesTech team;
+ * mentors see their students; instructors see learners in their courses; admins can search everyone.
+ */
+export async function listContacts(user: SessionUser, q?: string): Promise<Contact[]> {
+  const found = new Map<string, Contact>();
+  const add = (rows: Array<Omit<Contact, "reason">>, reason: (r: Omit<Contact, "reason">) => string) => {
+    for (const r of rows) if (r.id !== user.id && !found.has(r.id)) found.set(r.id, { ...r, reason: reason(r) });
+  };
+
+  // Mentors assigned to me, and students assigned to me.
+  const [myMentors, myStudents] = await Promise.all([
+    db
+      .select(contactCols)
+      .from(mentorAssignments)
+      .innerJoin(users, eq(users.id, mentorAssignments.mentorId))
+      .where(eq(mentorAssignments.studentId, user.id)),
+    db
+      .select(contactCols)
+      .from(mentorAssignments)
+      .innerJoin(users, eq(users.id, mentorAssignments.studentId))
+      .where(eq(mentorAssignments.mentorId, user.id)),
+  ]);
+  add(myMentors, () => "Your mentor");
+  add(myStudents, () => "Your student");
+
+  // Instructors of courses I'm enrolled in (not staff-owned courses, which are run by the JesTech team).
+  const teachers = await db
+    .selectDistinctOn([users.id], { ...contactCols, course: courses.title })
+    .from(enrollments)
+    .innerJoin(courses, eq(courses.id, enrollments.courseId))
+    .innerJoin(users, eq(users.id, courses.ownerId))
+    .where(and(eq(enrollments.userId, user.id), inArray(users.role, ["INSTRUCTOR", "MENTOR"])));
+  add(teachers, (r) => `Instructor · ${(r as typeof r & { course: string }).course}`);
+
+  // Learners in courses I own.
+  if (can(user.role, "author_courses")) {
+    const learners = await db
+      .selectDistinctOn([users.id], { ...contactCols, course: courses.title })
+      .from(courses)
+      .innerJoin(enrollments, eq(enrollments.courseId, courses.id))
+      .innerJoin(users, eq(users.id, enrollments.userId))
+      .where(eq(courses.ownerId, user.id))
+      .limit(200);
+    add(learners, (r) => `Learner · ${(r as typeof r & { course: string }).course}`);
+  }
+
+  // Everyone can reach the JesTech team.
+  const team = await db.select(contactCols).from(users).where(eq(users.role, "ADMIN")).limit(3);
+  add(team, () => "JesTech team");
+
+  // Admins can find anyone by name or email.
+  if (can(user.role, "manage_users") && q && q.trim().length >= 2) {
+    const term = `%${q.trim().replace(/[%_]/g, "")}%`;
+    const rows = await db
+      .select(contactCols)
+      .from(users)
+      .where(and(ne(users.id, user.id), or(ilike(users.name, term), ilike(users.email, term), ilike(users.organisation, term))))
+      .limit(30);
+    add(rows, (r) => (r.role === "STUDENT" ? "Student" : r.role === "INSTRUCTOR" ? "Instructor" : "Staff"));
+  }
+
+  return [...found.values()].filter((c) => canStartConversation(user.role, c.role));
+}

@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const kind = form?.get("kind");
   const file = form?.get("file");
   if (!isImageKind(kind) || !(file instanceof File)) return NextResponse.json({ error: "Choose an image." }, { status: 400 });
-  if ((kind === "course-banner" && !can(user.role, "author_courses")) || (kind === "logo" && !can(user.role, "manage_listings")))
+  if ((kind === "course-banner" && !can(user.role, "author_courses")) || (["logo", "photo", "cover"].includes(kind) && !can(user.role, "manage_listings")))
     return NextResponse.json({ error: "You don't have permission to upload this." }, { status: 403 });
   if (file.size > MAX_IMAGE_BYTES) return NextResponse.json({ error: "That image is too large (2 MB max)." }, { status: 413 });
 

@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
 import { AdminTitle, NewButton, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
+import { Avatar } from "@/components/avatar";
+import { ImageUpload } from "@/components/image-upload";
+import { ListingImageForm } from "@/components/listing-image-form";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { createExpertAction, setExpertStatusAction } from "@/modules/admin/actions";
@@ -39,8 +42,14 @@ async function Experts({ searchParams }: Props) {
         {list.map((x) => (
           <tr key={x.id}>
             <Td>
-              <span className="font-semibold">{x.name}</span>
-              <span className="block text-xs text-subtle">{x.title}</span>
+              <span className="flex items-start gap-2">
+                <Avatar name={x.name} avatarId={x.photoId} />
+                <span>
+                  <span className="font-semibold">{x.name}</span>
+                  <span className="block text-xs text-subtle">{x.title}</span>
+                  <ListingImageForm target="expert" id={x.id} imageId={x.photoId} name={x.name} />
+                </span>
+              </span>
             </Td>
             <Td>{x.area}</Td>
             <Td>
@@ -70,6 +79,7 @@ async function Experts({ searchParams }: Props) {
       </Table>
       <Panel title="Add expert" className="mt-6" id="new">
         <AdminForm action={createExpertAction} submitLabel="Add expert" resetOnSuccess>
+          <ImageUpload kind="photo" name="photoId" label="Photo (optional)" hint="A clear, friendly head-and-shoulders photo." />
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Name" htmlFor="name">
               <Input id="name" name="name" required />

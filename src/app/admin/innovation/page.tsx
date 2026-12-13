@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
 import { AdminTitle, NewButton, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
+import { ImageUpload } from "@/components/image-upload";
+import { ListingImageForm } from "@/components/listing-image-form";
 import { Badge, Field, Input, Select, Textarea } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import {
@@ -37,6 +39,7 @@ async function Innovation() {
             <Td>
               <span className="font-semibold">{c.title}</span>
               <span className="block text-xs text-subtle">{c.community}</span>
+              <ListingImageForm target="challenge" id={c.id} imageId={c.imageId} name={c.title} />
             </Td>
             <Td>
               <StatusBadge status={c.status} />
@@ -84,6 +87,7 @@ async function Innovation() {
       <div className="mt-8 grid gap-6 xl:grid-cols-2">
         <Panel title="New challenge" id="new">
           <AdminForm action={createChallengeAction} submitLabel="Create challenge" resetOnSuccess>
+            <ImageUpload kind="cover" name="imageId" label="Cover image (optional)" hint="A photo of the place or problem. Wide photos work best." />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Title" htmlFor="c-title">
                 <Input id="c-title" name="title" required />

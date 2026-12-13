@@ -82,8 +82,10 @@ export function LessonVideo({ video, title }: { video: LessonVideoData; title: s
             preload="none"
             poster={video.videoPoster ?? undefined}
             aria-label={title}
+            // Uploaded subtitles live in cloud storage (another origin): the browser only loads them with CORS.
+            crossOrigin={video.videoCaptions?.startsWith("http") ? "anonymous" : undefined}
           >
-            <source src={video.videoUrl} type="video/mp4" />
+            <source src={video.videoUrl} type={/\.webm(\?|$)/i.test(video.videoUrl) ? "video/webm" : "video/mp4"} />
             {video.videoCaptions && <track kind="captions" src={video.videoCaptions} srcLang="en" label="English" default />}
             Your browser cannot play this video.{" "}
             <a href={video.videoUrl} className="underline">

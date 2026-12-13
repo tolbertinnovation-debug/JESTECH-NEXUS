@@ -21,7 +21,16 @@ export async function getApprovedExperts(area?: string) {
   const where = [eq(experts.status, "APPROVED"), isNotNull(experts.verifiedAt), isNotNull(experts.consentAt)];
   if (area && (EXPERT_AREAS as readonly string[]).includes(area)) where.push(eq(experts.area, area));
   return db
-    .select({ id: experts.id, slug: experts.slug, name: experts.name, title: experts.title, area: experts.area, tags: experts.tags, bio: experts.bio })
+    .select({
+      id: experts.id,
+      slug: experts.slug,
+      name: experts.name,
+      title: experts.title,
+      area: experts.area,
+      tags: experts.tags,
+      bio: experts.bio,
+      photoId: experts.photoId,
+    })
     .from(experts)
     .where(and(...where))
     .orderBy(asc(experts.name));

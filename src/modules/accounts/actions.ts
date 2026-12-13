@@ -50,7 +50,7 @@ export async function registerAction(_prev: AuthState, formData: FormData): Prom
   if (existing) return { errors: { email: "An account with this email already exists. Log in instead." }, values };
 
   const teaches = d.accountType !== "LEARNER";
-  const [user] = await db
+  await db
     .insert(users)
     .values({
       name: d.name,
@@ -59,9 +59,10 @@ export async function registerAction(_prev: AuthState, formData: FormData): Prom
       accountType: d.accountType,
       role: teaches ? "INSTRUCTOR" : "STUDENT",
       organisation: d.accountType === "INSTITUTION" ? d.organisation : null,
-    })
-    .returning({ id: users.id });
-  await createSession(user!.id);
+    });
+  // New accounts log in themselves on the next screen (partner request), then continue where they were going.
+  const after = teaches ? "/admin/courses?welcome=1" : safeNext(formData.get("next"));
+  const toLogin = `/login?created=1&next=${encodeURIComponent(after)}`;
   if (teaches) {
     await notifyAdmins({
       kind: "new-instructor",
@@ -69,9 +70,8 @@ export async function registerAction(_prev: AuthState, formData: FormData): Prom
       body: "They can now draft courses and send them to you for approval.",
       href: "/admin/users",
     });
-    redirect("/admin/courses?welcome=1");
   }
-  redirect(safeNext(formData.get("next")));
+  redirect(toLogin);
 }
 
 const loginSchema = z.object({ email, password: z.string().min(1, "Enter your password").max(200) });

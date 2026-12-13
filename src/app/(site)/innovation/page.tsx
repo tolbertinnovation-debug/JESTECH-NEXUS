@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { mediaUrl } from "@/modules/media/images";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { getInnovation } from "@/modules/directory/queries";
 
@@ -31,7 +32,11 @@ export default async function InnovationPage() {
             <ul className="mt-4 grid gap-4 md:grid-cols-2">
               {open.map((c) => (
                 <li key={c.id}>
-                  <Card className="flex h-full flex-col p-5">
+                  <Card className="flex h-full flex-col overflow-hidden p-5">
+                    {c.imageId && (
+                      // eslint-disable-next-line @next/next/no-img-element -- stored image, already resized
+                      <img src={mediaUrl(c.imageId)!} alt="" loading="lazy" className="-mx-5 -mt-5 mb-4 aspect-video w-[calc(100%+2.5rem)] max-w-none object-cover" />
+                    )}
                     <div>
                       <Badge tone="dark">Open challenge</Badge>
                     </div>

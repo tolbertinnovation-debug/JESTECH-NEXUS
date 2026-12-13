@@ -99,6 +99,20 @@ If an instructor edits a published course, you are notified so you can check the
 
 You can still create and manage any course yourself, for teachers who don't have time.
 
+## Lesson videos
+
+In a lesson, press **Upload a video** (MP4 or WebM, up to the upload limit). The video link, file size and length
+are filled in for you. You can also upload a poster image and a subtitles file (.vtt), or paste a YouTube link
+instead. Short videos (under 5 minutes) are kinder to learners on mobile data. Uploads need Vercel Blob storage to
+be connected (see the deployment guide).
+
+A 2-minute walkthrough of creating a course is in the Teaching studio, under **Watch: how to create a course**.
+
+## Expert photos and challenge images
+
+When you add an expert, you can upload their photo. When you create a challenge, you can upload a cover image.
+For existing ones, use **Add photo** or **Add cover image** on their row, then **Save image**.
+
 ## Final quiz
 
 Each course can have a final quiz (under **Final quiz** on the course page). Learners take it after the last
@@ -123,7 +137,14 @@ The ID images are deleted as soon as you decide. Only the decision is kept.
 
 ## Messages and notifications
 
-Students can message instructors and staff, but not other students. Each conversation is one-to-one. The bell
+Open **Messages → New message** to start a conversation. Each person sees who they can write to:
+
+- Students: their mentor, the instructors of courses they're enrolled in, and the JesTech team (admins).
+- Mentors: their assigned students (also from **Message** in the Mentor workspace).
+- Instructors: learners enrolled in their courses.
+- Admins: anyone. Search by name or email, or press **Message** in **Users and plans**.
+
+Students can't message other students. Each conversation is one-to-one. The bell
 icon shows new notifications: new instructors, courses to review, submissions, upgrades and verifications.
 
 ## WhatsApp button

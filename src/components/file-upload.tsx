@@ -3,7 +3,7 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, CloudUpload, FileWarning } from "lucide-react";
 import { formatBytes } from "@/lib/format";
-import { UPLOAD_ACCEPT, UPLOAD_TYPES, safeFileName, uploadTypeOf, type StorageMode } from "@/lib/storage";
+import { UPLOAD_TYPES, safeFileName, uploadTypeOf, type StorageMode, type UploadFormat } from "@/lib/storage";
 
 type Status =
   | { kind: "idle" }
@@ -26,7 +26,55 @@ function setField(id: string, value: string, onlyIfEmpty = false) {
  * Upload a library file. On success it fills in the resource's file link, size and format
  * (and the read-online link for PDFs), so the admin only has to press Save.
  */
-export function FileUpload({ mode, maxBytes }: { mode: StorageMode; maxBytes: number }) {
+type Props = {
+  mode: StorageMode;
+  maxBytes: number;
+  /** Which kinds of file this box takes (default: library files). */
+  only?: UploadFormat[];
+  /** Ids of the form fields to fill in after the upload. */
+  fields?: { url: string; size?: string; format?: string; readOnline?: string; duration?: string };
+  /** Folder in cloud storage. */
+  folder?: string;
+  label?: string;
+  testId?: string;
+};
+
+const FORMAT_WORDS: Record<UploadFormat, string> = {
+  PDF: "PDF",
+  EPUB: "EPUB",
+  VIDEO: "MP4/WebM video",
+  AUDIO: "MP3/M4A/OGG audio",
+  CAPTIONS: "WebVTT subtitles (.vtt)",
+};
+
+/** Reads a video's length in the browser, without uploading anything. */
+function videoSeconds(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const done = (n: number | null) => {
+      URL.revokeObjectURL(url);
+      resolve(n);
+    };
+    v.preload = "metadata";
+    v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? Math.round(v.duration) : null);
+    v.onerror = () => done(null);
+    v.src = url;
+  });
+}
+
+export function FileUpload({
+  mode,
+  maxBytes,
+  only = ["PDF", "EPUB", "VIDEO", "AUDIO"],
+  fields = { url: "fileUrl", size: "sizeBytes", format: "format", readOnline: "readOnlineUrl" },
+  folder = "library",
+  label = "Upload a file",
+  testId = "library-file-input",
+}: Props) {
+  const types = Object.entries(UPLOAD_TYPES).filter(([, v]) => only.includes(v.format));
+  const accept = [...types.map(([t]) => t), ...types.map(([, v]) => `.${v.ext}`), ...(only.includes("VIDEO") ? [".m4v"] : [])].join(",");
+  const words = only.map((f) => FORMAT_WORDS[f]).join(", ");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const input = useRef<HTMLInputElement>(null);
   // Until the page's JavaScript has loaded, picking a file would do nothing, so keep the button off.
@@ -43,11 +91,8 @@ export function FileUpload({ mode, maxBytes }: { mode: StorageMode; maxBytes: nu
 
   async function onPick(file: File) {
     const type = uploadTypeOf(file.name, file.type);
-    if (!type)
-      return setStatus({
-        kind: "error",
-        message: "Only PDF, EPUB, MP4/WebM video and MP3/M4A/OGG audio files can be uploaded.",
-      });
+    if (!type || !only.includes(UPLOAD_TYPES[type]!.format))
+      return setStatus({ kind: "error", message: `Only these files can be uploaded here: ${words}.` });
     if (file.size > maxBytes)
       return setStatus({
         kind: "error",
@@ -59,7 +104,7 @@ export function FileUpload({ mode, maxBytes }: { mode: StorageMode; maxBytes: nu
       let url: string;
       if (mode === "blob") {
         const { upload } = await import("@vercel/blob/client");
-        const blob = await upload(`library/${safeFileName(file.name, type)}`, file, {
+        const blob = await upload(`${folder}/${safeFileName(file.name, type)}`, file, {
           access: "public",
           handleUploadUrl: "/api/uploads",
           contentType: type,
@@ -77,10 +122,14 @@ export function FileUpload({ mode, maxBytes }: { mode: StorageMode; maxBytes: nu
       }
 
       const format = UPLOAD_TYPES[type]!.format;
-      setField("fileUrl", url);
-      setField("sizeBytes", String(file.size));
-      setField("format", format);
-      if (format === "PDF") setField("readOnlineUrl", url);
+      setField(fields.url, url);
+      if (fields.size) setField(fields.size, String(file.size));
+      if (fields.format) setField(fields.format, format);
+      if (fields.readOnline && format === "PDF") setField(fields.readOnline, url);
+      if (fields.duration && format === "VIDEO") {
+        const secs = await videoSeconds(file);
+        if (secs) setField(fields.duration, String(secs));
+      }
       setStatus({ kind: "done", name: file.name, size: file.size });
     } catch (e) {
       setStatus({
@@ -97,13 +146,13 @@ export function FileUpload({ mode, maxBytes }: { mode: StorageMode; maxBytes: nu
       <div className="flex flex-wrap items-center gap-3">
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-ink/90 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
           <CloudUpload className="size-4" aria-hidden />
-          {status.kind === "done" ? "Replace file" : "Upload a file"}
+          {status.kind === "done" ? "Replace file" : label}
           <input
             ref={input}
             type="file"
-            accept={UPLOAD_ACCEPT}
+            accept={accept}
             className="sr-only"
-            data-testid="library-file-input"
+            data-testid={testId}
             disabled={!ready || status.kind === "uploading"}
             onChange={(e) => {
               const f = e.currentTarget.files?.[0];
@@ -111,7 +160,9 @@ export function FileUpload({ mode, maxBytes }: { mode: StorageMode; maxBytes: nu
             }}
           />
         </label>
-        <span className="text-xs text-subtle">PDF, EPUB, video or audio · up to {Math.round(maxBytes / 1048576)} MB</span>
+        <span className="text-xs text-subtle">
+          {words} · up to {Math.round(maxBytes / 1048576)} MB
+        </span>
       </div>
 
       <div aria-live="polite" className="mt-3 text-sm empty:hidden">

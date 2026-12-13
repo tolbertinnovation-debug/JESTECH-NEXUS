@@ -15,9 +15,7 @@ export async function ConversationList({ activeId }: { activeId?: string }) {
         <MessageCircle className="mx-auto size-8 text-brand" aria-hidden />
         <p className="mt-2 font-semibold">No messages yet</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-subtle">
-          {user.role === "STUDENT"
-            ? "Open a course and use “Message the instructor” to ask a question."
-            : "When learners message you about your courses, their messages appear here."}
+          Press <strong>New message</strong> to write to your mentor, your instructors, your students or the JesTech team.
         </p>
       </div>
     );

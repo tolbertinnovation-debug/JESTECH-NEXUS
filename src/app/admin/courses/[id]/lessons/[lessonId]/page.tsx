@@ -2,9 +2,12 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
+import { FileUpload } from "@/components/file-upload";
+import { ImageUpload } from "@/components/image-upload";
 import { InlineAction, Panel } from "@/components/admin-ui";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { maxUploadBytes, storageMode } from "@/lib/storage";
 import { deleteLessonAction, saveLessonAction } from "@/modules/admin/actions";
 import { getCourseForEdit, getLessonForEdit } from "@/modules/admin/queries";
 
@@ -90,19 +93,45 @@ async function LessonEditor({ params, searchParams }: Props) {
           <fieldset className="space-y-4 rounded-card border border-line p-4">
             <legend className="px-1 text-sm font-semibold">Lesson video (optional)</legend>
             <p className="text-xs text-subtle">
-              A self-hosted MP4 (for example /videos/…/lesson.mp4) or a YouTube link. Only use videos JesTech owns or has
-              permission to share, and record the credit.
+              Upload your video from your phone or computer, or paste a YouTube link. Short videos (under 5 minutes) are
+              easier for learners on mobile data. Only use videos you own or have permission to share.
             </p>
-            <Field label="Video link" htmlFor="videoUrl">
+            <FileUpload
+              mode={storageMode()}
+              maxBytes={maxUploadBytes()}
+              only={["VIDEO"]}
+              folder="lessons"
+              label="Upload a video"
+              testId="video-file-input"
+              fields={{ url: "videoUrl", size: "videoSizeBytes", duration: "videoDurationSec" }}
+            />
+            <Field label="Video link" htmlFor="videoUrl" hint="Filled in by the upload, or paste a YouTube link">
               <Input id="videoUrl" name="videoUrl" defaultValue={lesson?.videoUrl ?? ""} placeholder="/videos/… .mp4 or https://www.youtube.com/watch?v=…" />
             </Field>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Poster image" htmlFor="videoPoster" hint="Shown before the video plays">
-                <Input id="videoPoster" name="videoPoster" defaultValue={lesson?.videoPoster ?? ""} />
-              </Field>
-              <Field label="Subtitles (.vtt)" htmlFor="videoCaptions">
-                <Input id="videoCaptions" name="videoCaptions" defaultValue={lesson?.videoCaptions ?? ""} />
-              </Field>
+              <ImageUpload
+                kind="course-banner"
+                name="videoPoster"
+                valueAs="url"
+                url={lesson?.videoPoster ?? undefined}
+                label="Poster image (optional)"
+                hint="Shown before the video plays."
+                removable
+              />
+              <div className="space-y-2">
+                <Field label="Subtitles (optional)" htmlFor="videoCaptions" hint="A .vtt file. Subtitles help learners in noisy places and save data.">
+                  <Input id="videoCaptions" name="videoCaptions" defaultValue={lesson?.videoCaptions ?? ""} />
+                </Field>
+                <FileUpload
+                  mode={storageMode()}
+                  maxBytes={maxUploadBytes()}
+                  only={["CAPTIONS"]}
+                  folder="lessons"
+                  label="Upload subtitles"
+                  testId="captions-file-input"
+                  fields={{ url: "videoCaptions" }}
+                />
+              </div>
               <Field label="Length (seconds)" htmlFor="videoDurationSec">
                 <Input id="videoDurationSec" name="videoDurationSec" type="number" min={0} defaultValue={lesson?.videoDurationSec ?? ""} />
               </Field>
