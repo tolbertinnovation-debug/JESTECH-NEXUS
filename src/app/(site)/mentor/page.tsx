@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MessageCircle } from "lucide-react";
 import { Badge, Card, EmptyState } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getAssignedStudents, getReviewQueue } from "@/modules/mentor/data";
@@ -36,8 +37,15 @@ async function Workspace() {
           <ul className="mt-3 space-y-2 text-sm">
             {students.map((s) => (
               <li key={s.id} className="flex items-center justify-between gap-2">
-                <span>{s.name}</span>
+                <span className="min-w-0 flex-1 truncate">{s.name}</span>
                 {s.latestStatus ? <Badge tone={tone[s.latestStatus]}>{label[s.latestStatus]}</Badge> : <Badge tone="outline">In progress</Badge>}
+                <Link
+                  href={`/dashboard/messages/new?to=${s.id}#contact-${s.id}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-ink px-2.5 py-1 text-xs font-semibold hover:bg-mist"
+                  aria-label={`Message ${s.name}`}
+                >
+                  <MessageCircle className="size-3.5" aria-hidden /> Message
+                </Link>
               </li>
             ))}
           </ul>

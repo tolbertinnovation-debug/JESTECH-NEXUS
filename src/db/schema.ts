@@ -528,6 +528,7 @@ export const experts = pgTable(
     name: text("name").notNull(),
     title: text("title").notNull(),
     bio: text("bio").notNull(),
+    photoId: uuid("photo_id"),
     area: text("area").notNull(), // filter group: Software and IT | Agriculture | Data ...
     tags: jsonb("tags").$type<string[]>().notNull().default([]),
     consentAt: timestamp("consent_at", { withTimezone: true }),
@@ -563,6 +564,7 @@ export const challenges = pgTable(
     context: text("context").notNull(),
     goals: text("goals").notNull(),
     community: text("community"),
+    imageId: uuid("image_id"),
     status: challengeStatusEnum("status").notNull().default("OPEN"),
     published: boolean("published").notNull().default(false),
     createdAt: createdAt(),

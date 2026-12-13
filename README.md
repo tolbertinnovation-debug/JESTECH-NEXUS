@@ -34,6 +34,8 @@ Dev accounts (password `nexus-dev-2026`, development only):
 - **Experts and institutions** sign up as instructors. In the **Teaching studio** they build courses (banner,
   lessons, files and a final quiz) and send them for review. JesTech admins publish them. The free plan allows
   2 courses; Pro is unlimited.
+- New accounts log in after signing up. Students, mentors, instructors and admins message each other from
+  **Messages → New message**.
 - Everyone gets a profile (photo and banner), settings (personal info, phone, password), billing, and optional
   ID verification for a verified badge.
 

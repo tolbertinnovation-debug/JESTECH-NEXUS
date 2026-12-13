@@ -9,7 +9,7 @@ import { cx } from "./ui";
 const noopSubscribe = () => () => {};
 
 /** Crop shapes: avatars are square, banners 4:1, course banners 16:9. Everything else keeps its shape. */
-const crop: Partial<Record<ImageKind, number>> = { avatar: 1, banner: 4, "course-banner": 16 / 9 };
+const crop: Partial<Record<ImageKind, number>> = { avatar: 1, banner: 4, "course-banner": 16 / 9, photo: 1, cover: 16 / 9 };
 
 /** Resize (and for some kinds centre-crop) a photo in the browser so uploads stay small on mobile data. */
 async function prepare(file: File, kind: ImageKind): Promise<Blob> {
@@ -108,8 +108,8 @@ export function ImageUpload({ kind, url, name, valueAs = "id", label, hint, remo
     } else setStatus({ kind: "error", text: "Could not remove it." });
   }
 
-  const round = kind === "avatar";
-  const aspect = kind === "banner" ? "aspect-[4/1]" : kind === "course-banner" ? "aspect-video" : round ? "aspect-square" : "aspect-[4/3]";
+  const round = kind === "avatar" || kind === "photo";
+  const aspect = kind === "banner" ? "aspect-[4/1]" : kind === "course-banner" || kind === "cover" ? "aspect-video" : round ? "aspect-square" : "aspect-[4/3]";
 
   return (
     <div className={cx("space-y-2", className)}>

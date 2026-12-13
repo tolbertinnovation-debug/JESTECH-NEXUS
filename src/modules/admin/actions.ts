@@ -468,6 +468,40 @@ export async function setResourceStatusAction(fd: FormData) {
 
 /* ---------------------------------------------------- experts & partners */
 
+const optionalImage = z
+  .uuid()
+  .optional()
+  .or(z.literal(""))
+  .transform((v) => v || null);
+
+/** True when an uploaded image exists and is of the expected kind. */
+async function isImage(id: string, kind: string) {
+  const [m] = await db.select({ id: media.id }).from(media).where(and(eq(media.id, id), eq(media.kind, kind)));
+  return !!m;
+}
+
+/** Change an expert's photo or a challenge's cover image from its admin row. */
+export async function setListingImageAction(fd: FormData) {
+  const user = await guard("manage_listings");
+  const d = z
+    .object({ id: z.uuid(), target: z.enum(["expert", "challenge"]), imageId: optionalImage })
+    .parse(Object.fromEntries(fd));
+  const kind = d.target === "expert" ? "photo" : "cover";
+  if (d.imageId && !(await isImage(d.imageId, kind))) return;
+  let prev: { old: string | null } | undefined;
+  if (d.target === "expert") {
+    [prev] = await db.select({ old: experts.photoId }).from(experts).where(eq(experts.id, d.id));
+    await db.update(experts).set({ photoId: d.imageId }).where(eq(experts.id, d.id));
+  } else {
+    [prev] = await db.select({ old: challenges.imageId }).from(challenges).where(eq(challenges.id, d.id));
+    await db.update(challenges).set({ imageId: d.imageId }).where(eq(challenges.id, d.id));
+  }
+  if (prev?.old && prev.old !== d.imageId) await db.delete(media).where(eq(media.id, prev.old));
+  await audit(user, `${d.target}.image`, d.target, d.id);
+  revalidatePath(d.target === "expert" ? "/admin/experts" : "/admin/innovation");
+  updateTag(d.target === "expert" ? "experts" : "innovation");
+}
+
 const expertSchema = z.object({
   slug,
   name: z.string().trim().min(2).max(120),
@@ -475,12 +509,14 @@ const expertSchema = z.object({
   area: z.enum(["Software and IT", "Agriculture", "Data", "Design", "Cybersecurity", "Education"]),
   tags: csv,
   bio: z.string().trim().min(10).max(1000),
+  photoId: optionalImage,
 });
 
 export async function createExpertAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await guard("manage_listings");
   const parsed = expertSchema.safeParse(withSlug(Object.fromEntries(fd), "name"));
   if (!parsed.success) return fail(parsed.error);
+  if (parsed.data.photoId && !(await isImage(parsed.data.photoId, "photo"))) return { errors: ["Photo: upload the photo again"] };
   try {
     const [row] = await db.insert(experts).values(parsed.data).returning({ id: experts.id });
     await audit(user, "expert.create", "expert", row!.id);
@@ -560,12 +596,14 @@ const challengeSchema = z.object({
   context: z.string().trim().min(10).max(2000),
   goals: z.string().trim().min(10).max(2000),
   community: optionalText(160),
+  imageId: optionalImage,
 });
 
 export async function createChallengeAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await guard("manage_listings");
   const parsed = challengeSchema.safeParse(withSlug(Object.fromEntries(fd)));
   if (!parsed.success) return fail(parsed.error);
+  if (parsed.data.imageId && !(await isImage(parsed.data.imageId, "cover"))) return { errors: ["Cover image: upload the image again"] };
   try {
     const [row] = await db.insert(challenges).values(parsed.data).returning({ id: challenges.id });
     await audit(user, "challenge.create", "challenge", row!.id);

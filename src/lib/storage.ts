@@ -25,7 +25,7 @@ export function maxUploadBytes(): number {
   return Math.round((Number.isFinite(mb) && mb > 0 ? mb : 100) * 1024 * 1024);
 }
 
-export type UploadFormat = "PDF" | "EPUB" | "VIDEO" | "AUDIO";
+export type UploadFormat = "PDF" | "EPUB" | "VIDEO" | "AUDIO" | "CAPTIONS";
 
 /** File types the library accepts: MIME type → extension and library format. */
 export const UPLOAD_TYPES: Record<string, { ext: string; format: UploadFormat }> = {
@@ -36,6 +36,8 @@ export const UPLOAD_TYPES: Record<string, { ext: string; format: UploadFormat }>
   "audio/mpeg": { ext: "mp3", format: "AUDIO" },
   "audio/mp4": { ext: "m4a", format: "AUDIO" },
   "audio/ogg": { ext: "ogg", format: "AUDIO" },
+  // Subtitles for lesson videos
+  "text/vtt": { ext: "vtt", format: "CAPTIONS" },
 };
 
 const BY_EXT: Record<string, string> = Object.fromEntries(
@@ -91,6 +93,10 @@ export function looksLike(type: string, head: Uint8Array): boolean {
       return head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
     case "audio/ogg":
       return ascii(0, 4) === "OggS";
+    case "text/vtt": {
+      const start = head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? 3 : 0; // optional BOM
+      return ascii(start, start + 6) === "WEBVTT";
+    }
     case "audio/mpeg":
       return ascii(0, 3) === "ID3" || (head[0] === 0xff && (head[1]! & 0xe0) === 0xe0);
     default:

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Sparkles } from "lucide-react";
+import { PlayCircle, Sparkles } from "lucide-react";
 import { AdminForm } from "@/components/admin-form";
 import { CourseFields } from "@/components/admin-fields";
 import { AdminTitle, NewButton, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
@@ -53,6 +53,23 @@ async function Courses({ searchParams }: Props) {
           </div>
         </div>
       )}
+      <details className="group mb-6 rounded-card border border-line bg-paper p-4" open={!!sp.welcome}>
+        <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
+          <PlayCircle className="size-5 text-brand" aria-hidden /> Watch: how to create a course (2 minutes)
+          <span className="ml-auto text-xs font-normal text-subtle group-open:hidden">Show</span>
+        </summary>
+        <video
+          className="mt-3 aspect-video w-full max-w-3xl rounded-md bg-ink"
+          controls
+          playsInline
+          preload="none"
+          poster="/help/create-a-course.jpg"
+          aria-label="How to create a course on JesTech Nexus"
+        >
+          <source src="/help/create-a-course.mp4" type="video/mp4" />
+        </video>
+        <p className="mt-2 text-xs text-subtle">Sign up, add 2 modules with lessons and a video, add files and a quiz, then send it for review. 1.8 MB.</p>
+      </details>
       <AdminTitle
         title={isEditor ? "Courses & lessons" : "My courses"}
         intro={
