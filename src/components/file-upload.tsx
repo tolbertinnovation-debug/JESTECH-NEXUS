@@ -2,13 +2,15 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, CloudUpload, FileWarning } from "lucide-react";
+import { canCompressVideo, compressVideo } from "@/lib/compress-video";
 import { formatBytes } from "@/lib/format";
 import { UPLOAD_TYPES, safeFileName, uploadTypeOf, type StorageMode, type UploadFormat } from "@/lib/storage";
 
 type Status =
   | { kind: "idle" }
+  | { kind: "compressing"; name: string; percent: number }
   | { kind: "uploading"; name: string; percent: number }
-  | { kind: "done"; name: string; size: number }
+  | { kind: "done"; name: string; size: number; savedFrom?: number }
   | { kind: "error"; message: string };
 
 const noopSubscribe = () => () => {};
@@ -76,6 +78,7 @@ export function FileUpload({
   const accept = [...types.map(([t]) => t), ...types.map(([, v]) => `.${v.ext}`), ...(only.includes("VIDEO") ? [".m4v"] : [])].join(",");
   const words = only.map((f) => FORMAT_WORDS[f]).join(", ");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const skip = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Until the page's JavaScript has loaded, picking a file would do nothing, so keep the button off.
   const ready = useSyncExternalStore(noopSubscribe, () => true, () => false);
@@ -89,10 +92,36 @@ export function FileUpload({
     );
   }
 
-  async function onPick(file: File) {
-    const type = uploadTypeOf(file.name, file.type);
+  async function onPick(picked: File) {
+    let file = picked;
+    let type = uploadTypeOf(file.name, file.type);
     if (!type || !only.includes(UPLOAD_TYPES[type]!.format))
       return setStatus({ kind: "error", message: `Only these files can be uploaded here: ${words}.` });
+
+    // Shrink videos on the device first: faster uploads, less storage, less data for learners.
+    let savedFrom: number | undefined;
+    if (UPLOAD_TYPES[type]!.format === "VIDEO" && canCompressVideo()) {
+      const abort = new AbortController();
+      skip.current = abort;
+      setStatus({ kind: "compressing", name: file.name, percent: 0 });
+      try {
+        const result = await compressVideo(
+          file,
+          (f) => setStatus({ kind: "compressing", name: picked.name, percent: Math.round(f * 100) }),
+          abort.signal,
+        );
+        if (result.compressed) {
+          savedFrom = file.size;
+          file = result.file;
+          type = "video/mp4";
+        }
+      } catch {
+        /* compression failed: upload the original instead */
+      } finally {
+        skip.current = null;
+      }
+    }
+
     if (file.size > maxBytes)
       return setStatus({
         kind: "error",
@@ -130,7 +159,7 @@ export function FileUpload({
         const secs = await videoSeconds(file);
         if (secs) setField(fields.duration, String(secs));
       }
-      setStatus({ kind: "done", name: file.name, size: file.size });
+      setStatus({ kind: "done", name: file.name, size: file.size, savedFrom });
     } catch (e) {
       setStatus({
         kind: "error",
@@ -153,7 +182,7 @@ export function FileUpload({
             accept={accept}
             className="sr-only"
             data-testid={testId}
-            disabled={!ready || status.kind === "uploading"}
+            disabled={!ready || status.kind === "uploading" || status.kind === "compressing"}
             onChange={(e) => {
               const f = e.currentTarget.files?.[0];
               if (f) void onPick(f);
@@ -162,10 +191,34 @@ export function FileUpload({
         </label>
         <span className="text-xs text-subtle">
           {words} · up to {Math.round(maxBytes / 1048576)} MB
+          {only.includes("VIDEO") && " · videos are made smaller on your device first"}
         </span>
       </div>
 
       <div aria-live="polite" className="mt-3 text-sm empty:hidden">
+        {status.kind === "compressing" && (
+          <div>
+            <p className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 truncate">
+                Making <strong>{status.name}</strong> smaller for mobile data… {status.percent}%
+              </span>
+              <button type="button" onClick={() => skip.current?.abort()} className="text-xs text-subtle underline hover:text-ink">
+                Skip and upload as it is
+              </button>
+            </p>
+            <div
+              className="mt-1.5 h-2 overflow-hidden rounded-full bg-line"
+              role="progressbar"
+              aria-label="Compressing video"
+              aria-valuenow={status.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div className="h-full bg-ink-soft transition-[width]" style={{ width: `${status.percent}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-subtle">Keep this page open. This happens on your device and uses no data.</p>
+          </div>
+        )}
         {status.kind === "uploading" && (
           <div>
             <p className="truncate">
@@ -186,7 +239,8 @@ export function FileUpload({
           <p className="flex items-start gap-1.5" data-testid="upload-done">
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
             <span className="min-w-0">
-              Uploaded <strong className="break-all">{status.name}</strong> ({formatBytes(status.size)}). Press{" "}
+              Uploaded <strong className="break-all">{status.name}</strong> ({formatBytes(status.size)}
+              {status.savedFrom ? `, made smaller from ${formatBytes(status.savedFrom)}` : ""}). Press{" "}
               <strong>Save</strong> to keep it.
             </span>
           </p>
