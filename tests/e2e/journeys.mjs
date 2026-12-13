@@ -134,13 +134,40 @@ const learner = await learnerCtx.newPage();
   for (let i = 0; i < 9; i++) {
     const btn = learner.getByRole("button", { name: "Mark lesson complete" });
     await btn.waitFor();
+    if (i === 5) {
+      // Half-way through, a pop-up asks the learner to rate the course.
+      const prompt = learner.getByTestId("rate-prompt");
+      check(await visible(prompt), "rating pop-up appears part-way through the course");
+      await prompt.getByLabel("5 stars, Excellent").check({ force: true });
+      await prompt.getByLabel(/What did you think/).fill("Clear steps, easy to follow on my phone.");
+      await prompt.getByRole("button", { name: "Submit rating" }).click();
+      // Saving refreshes the page; the pop-up closes because the course is now rated.
+      await prompt.waitFor({ state: "detached" });
+      check(true, "learner rates the course");
+    }
     const before = learner.url();
     await Promise.all([learner.waitForURL((u) => u.href !== before, { waitUntil: "domcontentloaded" }), btn.click()]);
   }
   await learner.goto(`${BASE}/dashboard`);
   check(await visible(learner.getByText("100%").first()), "dashboard shows 100% course progress");
-  check(await visible(learner.getByText(/^[2-4] of 4 earned$/)), "badges awarded");
+  check(await visible(learner.getByText(/^[2-8] of 8 earned$/)), "badges awarded");
   await shot(learner, "desktop-dashboard");
+
+  // The project unlocks only after the final quiz is passed.
+  await learner.goto(`${BASE}/courses/grow-cassava/quiz`);
+  const answer = async (picks) => {
+    const sets = learner.locator("form fieldset");
+    await sets.first().waitFor();
+    for (let q = 0; q < picks.length; q++) await sets.nth(q).getByRole("radio").nth(picks[q]).check();
+    await learner.getByRole("button", { name: "Submit answers" }).click();
+    await learner.waitForURL(/attempt=/);
+  };
+  await answer([0, 0, 1, 0, 0]);
+  check(await visible(learner.getByText(/Not yet: you need 70% to pass/)), "failed quiz asks the learner to try again");
+  check((await learner.getByText(/Standing water rots cassava roots/).count()) === 0, "answers stay hidden until the quiz is passed");
+  await learner.goto(`${BASE}/courses/grow-cassava/quiz`);
+  await answer([1, 1, 0, 1, 1]);
+  check(await visible(learner.getByText("Perfect score!")), "perfect quiz score");
 
   await learner.goto(`${BASE}/dashboard/submissions`);
   await learner.getByRole("button", { name: "GitHub repo" }).click();
@@ -186,6 +213,9 @@ const learner = await learnerCtx.newPage();
   await learner.getByText("Certificate of completion").waitFor();
   check(await visible(learner.getByRole("heading", { name: "Test Learner" })), "public certificate verification page");
   await shot(learner, "desktop-certificate");
+  const certPdf = (await learner.pdf({ preferCSSPageSize: true })).toString("latin1");
+  const pages = certPdf.match(/\/Type\s*\/Page[^s]/g)?.length ?? 0;
+  check(pages === 1, `certificate prints on one page (pages: ${pages})`);
 
   /* ---------- Admin: inquiry arrives, course publishing ---------- */
   const visitor = await browser.newPage();
@@ -211,7 +241,7 @@ const learner = await learnerCtx.newPage();
 
   await admin.goto(`${BASE}/admin/courses`);
   await admin.getByLabel("Title").fill("Solar Basics for Communities");
-  await admin.getByLabel("Web address (slug)").fill("solar-basics");
+  await admin.getByLabel(/^Web address/).fill("solar-basics");
   await admin.getByLabel("Summary").fill("Understand small solar systems for homes and community centres.");
   await admin.getByLabel("Audience").fill("For community groups and young technicians.");
   await admin.getByRole("button", { name: "Create course" }).click();
@@ -293,6 +323,96 @@ const learner = await learnerCtx.newPage();
   await anon.goto(`${BASE}/partners`);
   await anon.getByText(/Partners will be listed here/).waitFor();
   check((await anon.getByText("Example Pending Partner").count()) === 0, "pending partner is not listed publicly");
+}
+
+/* ---------- Instructor: sign up, build a course, send it for review; admin publishes; learner messages them ---------- */
+{
+  const teachCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const teacher = await teachCtx.newPage();
+  const teacherEmail = `teacher${Date.now()}@example.com`;
+  await teacher.goto(`${BASE}/register?as=expert`);
+  await teacher.getByLabel("Full name").fill("Test Teacher");
+  await teacher.getByLabel("Email").fill(teacherEmail);
+  await teacher.getByLabel("Password").fill("a-strong-password");
+  await teacher.getByRole("button", { name: "Create free account" }).click();
+  await teacher.waitForURL(/\/admin\/courses\?welcome=1/, { waitUntil: "domcontentloaded" });
+  check(await visible(teacher.getByText("Teaching studio").first()), "expert sign-up opens the teaching studio");
+
+  await teacher.getByLabel("Title").fill("Beekeeping for Beginners");
+  await teacher.getByLabel("Summary").fill("Keep healthy bees and harvest honey safely in Liberia.");
+  await teacher.getByLabel("Audience").fill("For farmers and youth groups.");
+  await teacher.getByRole("button", { name: "Create course" }).click();
+  await teacher.waitForURL(/\/admin\/courses\/[0-9a-f-]{36}$/, { timeout: 15000 });
+  const courseUrl = teacher.url();
+  check(true, "instructor created a course (web address made from the title)");
+
+  await teacher.getByRole("button", { name: "Send for review" }).click();
+  check(await visible(teacher.getByText(/at least one lesson/i)), "a course needs a lesson before review");
+
+  await teacher.getByLabel("New module title").fill("Getting started");
+  await teacher.getByRole("button", { name: "Add", exact: true }).click();
+  await teacher.getByRole("link", { name: "+ Add lesson" }).click();
+  await teacher.getByRole("heading", { name: "New lesson" }).waitFor();
+  // Next.js keeps the previous page mounted but hidden, so only fill the visible form.
+  const lessonForm = teacher.locator("form").filter({ has: teacher.getByLabel("Lesson content") });
+  await lessonForm.getByLabel("Title", { exact: true }).fill("Why keep bees");
+  await lessonForm.getByLabel("Summary").fill("Honey, wax and better harvests from pollination.");
+  await lessonForm.getByLabel("Lesson content").fill("Bees pollinate crops and give honey and wax to sell.");
+  await lessonForm.getByRole("button", { name: "Save" }).click();
+  await teacher.waitForURL(/saved=1/);
+  await teacher.goto(courseUrl);
+  await teacher.getByRole("button", { name: "Send for review" }).click();
+  check(await visible(teacher.getByText(/in review/i).first()), "instructor sent the course for review");
+  check((await teacher.getByRole("button", { name: "Publish" }).count()) === 0, "instructors cannot publish by themselves");
+  const otherCourse = await teacher.goto(`${BASE}/admin/courses`);
+  check(otherCourse.ok() && (await teacher.getByText("How to Grow Cassava").count()) === 0, "instructors only see their own courses");
+
+  const adminCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const admin = await adminCtx.newPage();
+  await login(admin, "admin@nexus.local");
+  await admin.goto(courseUrl);
+  await Promise.all([
+    admin.waitForResponse((r) => r.request().method() === "POST"),
+    admin.getByRole("button", { name: "Publish" }).click(),
+  ]);
+  const pub = await browser.newPage();
+  await pub.goto(`${BASE}/courses/beekeeping-for-beginners`);
+  check(await visible(pub.getByRole("heading", { name: "Beekeeping for Beginners" })), "admin published the instructor's course");
+  check(await visible(pub.getByText("Test Teacher").first()), "course page credits the instructor");
+
+  // The learner messages the instructor from the course page.
+  await learner.goto(`${BASE}/courses/beekeeping-for-beginners`);
+  await learner.getByText("Message the instructor").click();
+  await learner.getByLabel("Message Test Teacher").fill("Hello! Do I need protective clothing to start?");
+  await learner.getByRole("button", { name: "Send message" }).click();
+  await learner.waitForURL(/\/dashboard\/messages\/[0-9a-f-]{36}/);
+  check(await visible(learner.getByText("Do I need protective clothing")), "learner sent a message");
+
+  await teacher.goto(`${BASE}/dashboard/messages`);
+  await teacher.getByRole("link", { name: /Test Learner/ }).first().click();
+  check(
+    await visible(teacher.getByRole("list", { name: "Messages" }).getByText("Do I need protective clothing")),
+    "instructor received the message",
+  );
+  await teacher.getByLabel("Message Test Learner").fill("Yes: a veil and gloves are enough to begin.");
+  await teacher.getByRole("button", { name: "Send" }).click();
+  check(await visible(teacher.getByText("a veil and gloves")), "instructor replied");
+  await teacher.goto(`${BASE}/dashboard/notifications`);
+  check(await visible(teacher.getByText(/live|published/i).first()), "instructor notified when the course went live");
+
+  // Ratings show on the catalog and course page.
+  // The public course page is prerendered: after a new rating it refreshes in the background,
+  // so the review may appear on the next visit rather than the first.
+  let reviewShown = false;
+  for (let i = 0; i < 5 && !reviewShown; i++) {
+    await pub.goto(`${BASE}/courses/grow-cassava`);
+    reviewShown = (await pub.getByText("Clear steps, easy to follow on my phone.").count()) > 0;
+    if (!reviewShown) await pub.waitForTimeout(1000);
+  }
+  check(reviewShown, "learner review shows on the course page");
+  check((await pub.getByTestId("whatsapp-button").count()) === (process.env.WHATSAPP_NUMBER ? 1 : 0), "WhatsApp button follows WHATSAPP_NUMBER");
+  await teachCtx.close();
+  await adminCtx.close();
 }
 
 /* ---------- Ask Grandpa when the AI provider's allowance is used up (runs last: it pauses the tutor) ---------- */

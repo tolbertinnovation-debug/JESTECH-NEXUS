@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { sessions, users, type User } from "@/db/schema";
 import { can, type Action } from "./rbac";
@@ -13,7 +13,10 @@ const SESSION_DAYS = 30;
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export type SessionUser = Pick<User, "id" | "name" | "email" | "role" | "privateProgress">;
+export type SessionUser = Pick<
+  User,
+  "id" | "name" | "email" | "role" | "privateProgress" | "accountType" | "avatarId" | "verifiedAt" | "plan"
+>;
 
 /** Create a session row and set the cookie. Call only from a Server Function / Route Handler. */
 export async function createSession(userId: string) {
@@ -27,6 +30,13 @@ export async function createSession(userId: string) {
     path: "/",
     expires: expiresAt,
   });
+}
+
+/** Sign out every other device (after a password change). Keeps the current session. */
+export async function destroyOtherSessions(userId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const keep = token ? hashToken(token) : "";
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keep)));
 }
 
 export async function destroySession() {
@@ -47,6 +57,10 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
       email: users.email,
       role: users.role,
       privateProgress: users.privateProgress,
+      accountType: users.accountType,
+      avatarId: users.avatarId,
+      verifiedAt: users.verifiedAt,
+      plan: users.plan,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))

@@ -1,10 +1,11 @@
 import "server-only";
-import { asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { db } from "@/db";
 import {
   auditLog,
   challenges,
+  courseMaterials,
   courseModules,
   courses,
   experts,
@@ -14,9 +15,13 @@ import {
   lessons,
   mentorAssignments,
   partners,
+  quizQuestions,
   resources,
   users,
+  verificationRequests,
 } from "@/db/schema";
+import type { SessionUser } from "@/lib/auth";
+import { can } from "@/lib/rbac";
 
 export async function getOverview() {
   const [[c], [r], [pendingCourses], [pendingResources], [pendingExperts], [pendingPartners], [newInq], [newIssues]] =
@@ -71,9 +76,12 @@ export async function getOverview() {
   };
 }
 
-export async function listCourses() {
+/** Editors and admins see every course; instructors see their own. */
+export async function listCourses(user: SessionUser) {
+  const owner = alias(users, "owner");
   return db
     .select({
+      ownerName: owner.name,
       id: courses.id,
       title: courses.title,
       slug: courses.slug,
@@ -83,12 +91,20 @@ export async function listCourses() {
       modules: sql<number>`(select count(*)::int from course_modules cm where cm.course_id = "courses"."id")`,
     })
     .from(courses)
-    .orderBy(asc(courses.title));
+    .leftJoin(owner, eq(owner.id, courses.ownerId))
+    .where(can(user.role, "edit_content") ? undefined : eq(courses.ownerId, user.id))
+    .orderBy(
+      sql`case ${courses.status} when 'IN_REVIEW' then 0 when 'DRAFT' then 1 when 'PUBLISHED' then 2 else 3 end`,
+      // Pro instructors get priority review: their courses come first within each status.
+      sql`case when ${owner.plan} = 'PRO' then 0 else 1 end`,
+      asc(courses.title),
+    );
 }
 
-export async function getCourseForEdit(id: string) {
+/** A course with its outline, files and quiz, or null if missing or not this person's to edit. */
+export async function getCourseForEdit(id: string, user: SessionUser) {
   const course = await db.query.courses.findFirst({
-    where: eq(courses.id, id),
+    where: can(user.role, "edit_content") ? eq(courses.id, id) : and(eq(courses.id, id), eq(courses.ownerId, user.id)),
     with: {
       modules: {
         orderBy: asc(courseModules.position),
@@ -96,7 +112,15 @@ export async function getCourseForEdit(id: string) {
       },
     },
   });
-  return course ?? null;
+  if (!course) return null;
+  const [materials, quiz, [owner]] = await Promise.all([
+    db.select().from(courseMaterials).where(eq(courseMaterials.courseId, id)).orderBy(asc(courseMaterials.createdAt)),
+    db.select().from(quizQuestions).where(eq(quizQuestions.courseId, id)).orderBy(asc(quizQuestions.position)),
+    course.ownerId
+      ? db.select({ name: users.name, organisation: users.organisation }).from(users).where(eq(users.id, course.ownerId))
+      : Promise.resolve([]),
+  ]);
+  return { ...course, materials, quiz, owner: owner ?? null };
 }
 
 export async function getLessonForEdit(id: string) {
@@ -152,7 +176,18 @@ export async function listIssues() {
 
 export async function listUsers() {
   const all = await db
-    .select({ id: users.id, name: users.name, email: users.email, role: users.role, createdAt: users.createdAt })
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      accountType: users.accountType,
+      organisation: users.organisation,
+      plan: users.plan,
+      planRequestedAt: users.planRequestedAt,
+      verifiedAt: users.verifiedAt,
+      createdAt: users.createdAt,
+    })
     .from(users)
     .orderBy(asc(users.role), asc(users.name));
   const assignments = all.length
@@ -172,4 +207,37 @@ export async function recentAudit(limit = 20) {
     .leftJoin(users, eq(users.id, auditLog.actorId))
     .orderBy(desc(auditLog.createdAt))
     .limit(limit);
+}
+
+export async function listVerifications() {
+  return db
+    .select({
+      id: verificationRequests.id,
+      userId: verificationRequests.userId,
+      userName: users.name,
+      email: users.email,
+      documentType: verificationRequests.documentType,
+      legalName: verificationRequests.legalName,
+      country: verificationRequests.country,
+      frontId: verificationRequests.frontId,
+      backId: verificationRequests.backId,
+      selfieId: verificationRequests.selfieId,
+      status: verificationRequests.status,
+      reviewerNote: verificationRequests.reviewerNote,
+      createdAt: verificationRequests.createdAt,
+      reviewedAt: verificationRequests.reviewedAt,
+    })
+    .from(verificationRequests)
+    .innerJoin(users, eq(users.id, verificationRequests.userId))
+    .orderBy(sql`case ${verificationRequests.status} when 'PENDING' then 0 else 1 end`, desc(verificationRequests.createdAt))
+    .limit(100);
+}
+
+export async function pendingCounts() {
+  const [[v], [p], [c]] = await Promise.all([
+    db.select({ n: count() }).from(verificationRequests).where(eq(verificationRequests.status, "PENDING")),
+    db.select({ n: count() }).from(users).where(sql`${users.planRequestedAt} is not null`),
+    db.select({ n: count() }).from(courses).where(eq(courses.status, "IN_REVIEW")),
+  ]);
+  return { verifications: v!.n, planRequests: p!.n, coursesInReview: c!.n };
 }

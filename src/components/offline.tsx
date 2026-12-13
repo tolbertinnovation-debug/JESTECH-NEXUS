@@ -174,7 +174,7 @@ export function OfflineNotice() {
   }, []);
   if (!offline) return null;
   return (
-    <div role="status" className="bg-brand-tint text-sm">
+    <div role="status" className="bg-brand-tint text-sm print:hidden">
       <p className="container-page flex items-center gap-2 py-2">
         <WifiOff className="size-4" aria-hidden /> You are offline. Saved lessons and files still open.
       </p>

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight, CheckCircle2, Clock, ListChecks, PlayCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock, ListChecks, PlayCircle, Trophy } from "lucide-react";
+import { RatePrompt } from "@/components/rate-course";
 import { CourseIcon } from "@/components/brand";
 import { AskGrandpa } from "@/components/ask-grandpa";
 import { LessonVideo } from "@/components/lesson-video";
@@ -130,6 +131,8 @@ export default async function LessonPage({ params }: Props) {
         <Suspense fallback={<CompleteBox lessonId={lesson.id} done={false} pct={0} signedIn={false} next={next ? `/courses/${slug}/lessons/${next.slug}` : `/courses/${slug}`} here={here} />}>
           <LessonProgress
             courseId={course.id}
+            courseTitle={course.title}
+            quizHref={course.quizCount > 0 ? `/courses/${slug}/quiz` : null}
             lessonId={lesson.id}
             total={all.length}
             next={next ? `/courses/${slug}/lessons/${next.slug}` : `/courses/${slug}`}
@@ -192,12 +195,16 @@ export default async function LessonPage({ params }: Props) {
 
 async function LessonProgress({
   courseId,
+  courseTitle,
+  quizHref,
   lessonId,
   total,
   next,
   here,
 }: {
   courseId: string;
+  courseTitle: string;
+  quizHref: string | null;
   lessonId: string;
   total: number;
   next: string;
@@ -206,15 +213,27 @@ async function LessonProgress({
   const user = await getCurrentUser();
   if (!user) return <CompleteBox lessonId={lessonId} done={false} pct={0} signedIn={false} next={next} here={here} />;
   const p = await getCourseProgress(user.id, courseId);
+  const doneCount = p.completedLessonIds.size;
+  // Ask for a rating once the learner is about halfway (at least 2 lessons in), and only once.
+  const askRating = !p.rating && doneCount >= Math.max(2, Math.ceil(total / 2));
+  const allDone = doneCount >= total;
   return (
-    <CompleteBox
-      lessonId={lessonId}
-      done={p.completedLessonIds.has(lessonId)}
-      pct={percent(p.completedLessonIds.size, total)}
-      signedIn
-      next={next}
-      here={here}
-    />
+    <>
+      <CompleteBox
+        lessonId={lessonId}
+        done={p.completedLessonIds.has(lessonId)}
+        pct={percent(doneCount, total)}
+        signedIn
+        next={next}
+        here={here}
+      />
+      {allDone && quizHref && !p.quiz?.passed && (
+        <ButtonLink href={quizHref} size="lg" variant="dark" className="mt-3 w-full">
+          <Trophy className="size-5 text-brand" aria-hidden /> All lessons done: take the final quiz
+        </ButtonLink>
+      )}
+      {askRating && <RatePrompt courseId={courseId} courseTitle={courseTitle} />}
+    </>
   );
 }
 

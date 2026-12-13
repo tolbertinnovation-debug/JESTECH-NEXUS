@@ -21,7 +21,7 @@ export function Logo({ label = "JesTech Nexus", className }: { label?: string; c
   return (
     <Link href="/" className={cx("inline-flex items-center gap-2 font-display font-bold", className)}>
       <LogoMark className="h-7 w-auto shrink-0" />
-      <span className="text-lg">{label}</span>
+      <span className="text-lg whitespace-nowrap">{label}</span>
     </Link>
   );
 }

@@ -71,6 +71,19 @@ Settings and limits:
 - Without Vercel (on your own server), uploads are saved to disk in `UPLOAD_DIR` (default `.data/uploads`)
   and served from `/uploads/…`. Back that folder up.
 
-## 6. Not yet connected (next phase)
+## 6. WhatsApp button and images
+
+- `WHATSAPP_NUMBER` (optional): the institution's WhatsApp number, digits only with the country code
+  (e.g. `231770000000`). When set, a floating **Chat on WhatsApp** button shows on every public page.
+  Redeploy after changing it.
+- Profile photos, banners, course banners, partner logos and ID documents are resized in the browser and stored
+  in Postgres (the `media` table), so they need no extra service. ID images are private and deleted once an admin
+  decides on the request.
+
+## 7. Not yet connected (next phase)
+
+- **Online payments.** Plan upgrades are requested in the app, and an admin sets the plan after payment.
+- **Automatic posting to social media.** Courses and certificates have share buttons (WhatsApp, Facebook, X,
+  LinkedIn and copy link). Posting automatically would need each platform's app approval.
 
 - **Password reset by email.** This needs Resend to be configured first.

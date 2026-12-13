@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { VerifiedMark } from "@/components/avatar";
+import { Stars } from "@/components/stars";
+import { mediaUrl } from "@/modules/media/images";
 import { CourseIcon } from "@/components/brand";
 import { FilterGroup, SearchBox, flatParams, type Params } from "@/components/filters";
 import { Badge, EmptyState, cx } from "@/components/ui";
@@ -95,16 +98,31 @@ async function Catalog({ searchParams }: Props) {
                 >
                   <div
                     className={cx(
-                      "flex h-24 items-center justify-center",
+                      "relative flex aspect-[16/7] items-center justify-center overflow-hidden",
                       c.isPilot ? "bg-brand text-ink" : "bg-ink-soft text-paper",
                     )}
                   >
-                    <CourseIcon name={c.icon} className="size-8" />
+                    {c.bannerId ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- stored course banner, already resized
+                      <img
+                        src={mediaUrl(c.bannerId)!}
+                        alt=""
+                        loading="lazy"
+                        className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : (
+                      <CourseIcon name={c.icon} className="size-8" />
+                    )}
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-4">
                     <h2 className="font-display font-semibold group-hover:underline">{c.title}</h2>
+                    <p className="flex items-center gap-1 text-xs text-subtle">
+                      By {c.ownerName ?? "JesTech Nexus"}
+                      <VerifiedMark verified={c.ownerVerified} />
+                    </p>
+                    {c.rating ? <Stars value={c.rating} count={c.ratingCount} /> : <span className="text-xs text-subtle">New</span>}
                     <p className="text-sm text-subtle">
-                      {c.category} · {levelLabel[c.level]} · {c.moduleCount} modules
+                      {c.category} · {levelLabel[c.level]} · {c.moduleCount} {c.moduleCount === 1 ? "module" : "modules"}
                     </p>
                     <p className="line-clamp-2 text-sm text-ink-muted">{c.summary}</p>
                     <div className="mt-auto flex flex-wrap gap-2 pt-2">

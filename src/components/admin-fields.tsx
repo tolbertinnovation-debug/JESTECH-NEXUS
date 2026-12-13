@@ -1,19 +1,38 @@
 import type { Course, Resource } from "@/db/schema";
 import type { StorageMode } from "@/lib/storage";
 import { courseIcons } from "./brand";
+import { mediaUrl } from "@/modules/media/images";
 import { FileUpload } from "./file-upload";
+import { ImageUpload } from "./image-upload";
 import { Field, Input, Select, Textarea } from "./ui";
 
-export function CourseFields({ c, resources }: { c?: Course; resources: Array<{ id: string; title: string }> }) {
+export function CourseFields({
+  c,
+  resources,
+  full = true,
+}: {
+  c?: Course;
+  resources: Array<{ id: string; title: string }>;
+  /** Editors and admins see reviewer, featured and pilot settings; instructors don't. */
+  full?: boolean;
+}) {
   return (
     <>
       <input type="hidden" name="id" value={c?.id ?? ""} />
+      <ImageUpload
+        kind="course-banner"
+        name="bannerId"
+        url={mediaUrl(c?.bannerId)}
+        label="Course banner"
+        hint="Shown on the course list. Wide photos work best (16:9, at least 1280 × 720)."
+        className="max-w-sm"
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Title" htmlFor="title">
           <Input id="title" name="title" defaultValue={c?.title} required />
         </Field>
-        <Field label="Web address (slug)" htmlFor="slug" hint="e.g. grow-cassava">
-          <Input id="slug" name="slug" defaultValue={c?.slug} required pattern="[a-z0-9\-]+" />
+        <Field label="Web address" htmlFor="slug" hint="Made from the title if left empty, e.g. grow-cassava">
+          <Input id="slug" name="slug" defaultValue={c?.slug} pattern="[a-z0-9\-]+" />
         </Field>
       </div>
       <Field label="Summary" htmlFor="summary">
@@ -55,32 +74,38 @@ export function CourseFields({ c, resources }: { c?: Course; resources: Array<{ 
           </Select>
         </Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Downloadable guide" htmlFor="guideResourceId">
-          <Select id="guideResourceId" name="guideResourceId" defaultValue={c?.guideResourceId ?? ""}>
-            <option value="">None</option>
-            {resources.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.title}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Reviewer" htmlFor="reviewedBy" hint="Qualified subject reviewer">
-          <Input id="reviewedBy" name="reviewedBy" defaultValue={c?.reviewedBy ?? ""} />
-        </Field>
-      </div>
-      <Field label="Review note" htmlFor="reviewNote" hint='Shown in the "Reviewed by experts" box'>
-        <Input id="reviewNote" name="reviewNote" defaultValue={c?.reviewNote ?? ""} />
-      </Field>
-      <div className="flex flex-wrap gap-6 text-sm">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="isPilot" defaultChecked={c?.isPilot} className="size-4 accent-brand" /> Pilot course
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="isFeatured" defaultChecked={c?.isFeatured} className="size-4 accent-brand" /> Feature on home page
-        </label>
-      </div>
+      {full && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Downloadable guide" htmlFor="guideResourceId">
+              <Select id="guideResourceId" name="guideResourceId" defaultValue={c?.guideResourceId ?? ""}>
+                <option value="">None</option>
+                {resources.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Reviewer" htmlFor="reviewedBy" hint="Qualified subject reviewer">
+              <Input id="reviewedBy" name="reviewedBy" defaultValue={c?.reviewedBy ?? ""} />
+            </Field>
+          </div>
+          <Field label="Review note" htmlFor="reviewNote" hint='Shown in the "Reviewed by experts" box'>
+            <Input id="reviewNote" name="reviewNote" defaultValue={c?.reviewNote ?? ""} />
+          </Field>
+          <div className="flex flex-wrap gap-6 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="isPilot" defaultChecked={c?.isPilot} className="size-4 accent-brand" /> Pilot
+              course
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="isFeatured" defaultChecked={c?.isFeatured} className="size-4 accent-brand" />{" "}
+              Feature on home page
+            </label>
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -146,7 +171,11 @@ export function ResourceFields({ r, upload }: { r?: Resource; upload: { mode: St
               <option value="OPEN_LICENCE">Open licence</option>
             </Select>
           </Field>
-          <Field label="Licence details" htmlFor="licenceNote" hint="e.g. CC BY 4.0, or who granted permission and for what use">
+          <Field
+            label="Licence details"
+            htmlFor="licenceNote"
+            hint="e.g. CC BY 4.0, or who granted permission and for what use"
+          >
             <Input id="licenceNote" name="licenceNote" defaultValue={r?.licenceNote} required />
           </Field>
         </div>
@@ -171,7 +200,12 @@ export function ResourceFields({ r, upload }: { r?: Resource; upload: { mode: St
           <Input id="reviewedBy" name="reviewedBy" defaultValue={r?.reviewedBy ?? ""} />
         </Field>
         <label className="flex items-center gap-2 self-end pb-3 text-sm">
-          <input type="checkbox" name="downloadable" defaultChecked={r?.downloadable ?? true} className="size-4 accent-brand" />
+          <input
+            type="checkbox"
+            name="downloadable"
+            defaultChecked={r?.downloadable ?? true}
+            className="size-4 accent-brand"
+          />
           Download permitted
         </label>
       </div>

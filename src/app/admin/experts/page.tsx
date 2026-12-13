@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { AdminForm } from "@/components/admin-form";
-import { AdminTitle, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
+import { AdminTitle, NewButton, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { createExpertAction, setExpertStatusAction } from "@/modules/admin/actions";
@@ -27,7 +27,9 @@ async function Experts({ searchParams }: Props) {
       <AdminTitle
         title="Experts"
         intro="Confirm identity, qualifications or experience, and consent before approving. Approved experts appear publicly."
-      />
+      >
+        <NewButton label="Add expert" />
+      </AdminTitle>
       {sp.error === "verify" && (
         <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
           Tick both “consent confirmed” and “identity & qualifications verified” before approving.
@@ -66,7 +68,7 @@ async function Experts({ searchParams }: Props) {
           </tr>
         ))}
       </Table>
-      <Panel title="Add expert" className="mt-6">
+      <Panel title="Add expert" className="mt-6" id="new">
         <AdminForm action={createExpertAction} submitLabel="Add expert" resetOnSuccess>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Name" htmlFor="name">
@@ -75,8 +77,8 @@ async function Experts({ searchParams }: Props) {
             <Field label="Title" htmlFor="title" hint="e.g. Agriculture specialist">
               <Input id="title" name="title" required />
             </Field>
-            <Field label="Slug" htmlFor="slug">
-              <Input id="slug" name="slug" required />
+            <Field label="Web address (optional)" htmlFor="slug">
+              <Input id="slug" name="slug" placeholder="Made from the name if left empty" />
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -1,8 +1,18 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, avg, count, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { activities, courseModules, courses, lessons, resources } from "@/db/schema";
+import {
+  activities,
+  courseMaterials,
+  courseModules,
+  courseRatings,
+  courses,
+  lessons,
+  quizQuestions,
+  resources,
+  users,
+} from "@/db/schema";
 
 export const COURSE_CATEGORIES = ["Technology", "Agriculture", "Education", "Entrepreneurship"] as const;
 export const COURSE_LEVELS = ["BEGINNER", "INTERMEDIATE", "ADVANCED"] as const;
@@ -13,7 +23,7 @@ export type CatalogFilters = { category?: string; level?: string; format?: strin
 export async function getCatalog(filters: CatalogFilters) {
   "use cache";
   cacheLife("hours");
-  cacheTag("courses");
+  cacheTag("courses", "ratings");
 
   const where = [eq(courses.status, "PUBLISHED")];
   if (filters.category && (COURSE_CATEGORIES as readonly string[]).includes(filters.category))
@@ -38,9 +48,18 @@ export async function getCatalog(filters: CatalogFilters) {
       format: courses.format,
       icon: courses.icon,
       isPilot: courses.isPilot,
+      bannerId: courses.bannerId,
+      // Staff-owned courses are credited to JesTech Nexus, like the course page does.
+      ownerName: sql<
+        string | null
+      >`case when ${users.role} in ('INSTRUCTOR', 'MENTOR') then coalesce(${users.organisation}, ${users.name}) end`,
+      ownerVerified: sql<Date | null>`case when ${users.role} in ('INSTRUCTOR', 'MENTOR') then ${users.verifiedAt} end`,
       moduleCount: sql<number>`(select count(*)::int from course_modules cm where cm.course_id = "courses"."id")`,
+      rating: sql<number | null>`(select round(avg(r.stars)::numeric, 1)::float from course_ratings r where r.course_id = "courses"."id")`,
+      ratingCount: sql<number>`(select count(*)::int from course_ratings r where r.course_id = "courses"."id")`,
     })
     .from(courses)
+    .leftJoin(users, eq(users.id, courses.ownerId))
     .where(and(...where))
     .orderBy(sql`${courses.isPilot} desc`, asc(courses.title));
 }
@@ -68,7 +87,7 @@ export async function getPublishedCourseSlugs() {
 export async function getCourse(slug: string) {
   "use cache";
   cacheLife("hours");
-  cacheTag("courses", `course:${slug}`);
+  cacheTag("courses", "ratings", `course:${slug}`);
 
   const course = await db.query.courses.findFirst({
     where: and(eq(courses.slug, slug), eq(courses.status, "PUBLISHED")),
@@ -102,7 +121,48 @@ export async function getCourse(slug: string) {
       )[0] ?? null)
     : null;
 
-  return { ...course, guide };
+  const [owner, materials, [quiz], [rating], reviews] = await Promise.all([
+    course.ownerId
+      ? db
+          .select({
+            id: users.id,
+            name: users.name,
+            organisation: users.organisation,
+            headline: users.headline,
+            avatarId: users.avatarId,
+            verifiedAt: users.verifiedAt,
+            role: users.role,
+          })
+          .from(users)
+          .where(eq(users.id, course.ownerId))
+          .then((r) => r[0] ?? null)
+      : Promise.resolve(null),
+    db
+      .select({ id: courseMaterials.id, title: courseMaterials.title, fileUrl: courseMaterials.fileUrl, format: courseMaterials.format, sizeBytes: courseMaterials.sizeBytes })
+      .from(courseMaterials)
+      .where(eq(courseMaterials.courseId, course.id))
+      .orderBy(asc(courseMaterials.createdAt)),
+    db.select({ n: count() }).from(quizQuestions).where(eq(quizQuestions.courseId, course.id)),
+    db.select({ avg: avg(courseRatings.stars), n: count() }).from(courseRatings).where(eq(courseRatings.courseId, course.id)),
+    db
+      .select({ stars: courseRatings.stars, comment: courseRatings.comment, name: users.name, avatarId: users.avatarId, at: courseRatings.updatedAt })
+      .from(courseRatings)
+      .innerJoin(users, eq(users.id, courseRatings.userId))
+      .where(and(eq(courseRatings.courseId, course.id), isNotNull(courseRatings.comment)))
+      .orderBy(desc(courseRatings.updatedAt))
+      .limit(6),
+  ]);
+
+  return {
+    ...course,
+    guide,
+    owner,
+    materials,
+    quizCount: quiz?.n ?? 0,
+    rating: rating?.avg ? Math.round(Number(rating.avg) * 10) / 10 : null,
+    ratingCount: rating?.n ?? 0,
+    reviews,
+  };
 }
 
 export type CourseWithModules = NonNullable<Awaited<ReturnType<typeof getCourse>>>;

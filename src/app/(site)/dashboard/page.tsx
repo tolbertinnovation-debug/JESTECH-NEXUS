@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, Award, BookOpen, CheckCircle2, Lock, Star, Trophy } from "lucide-react";
+import { ArrowRight, Award, BookOpen, CheckCircle2, Flame, Lock, Trophy } from "lucide-react";
+import { Avatar } from "@/components/avatar";
 import { CourseIcon } from "@/components/brand";
 import { Button, ButtonLink, EmptyState, ProgressBar, cx } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { initials, percent } from "@/lib/format";
+import { percent } from "@/lib/format";
 import { togglePrivateProgressAction } from "@/modules/learning/actions";
-import { BADGES, type BadgeKey } from "@/modules/learning/engine";
-import { getDashboard, getLeaderboard } from "@/modules/learning/queries";
+import { BADGES, currentStreak, levelFor, type BadgeKey } from "@/modules/learning/levels";
+import { getActiveDays, getDashboard, getLeaderboard } from "@/modules/learning/queries";
 
 export const metadata: Metadata = { title: "My dashboard" };
 
@@ -36,14 +37,20 @@ function DashboardSkeleton() {
 
 async function Dashboard() {
   const user = await requireUser(undefined, "/dashboard");
-  const [data, leaderboard] = await Promise.all([getDashboard(user.id), user.privateProgress ? [] : getLeaderboard()]);
+  const [data, leaderboard, days] = await Promise.all([
+    getDashboard(user.id),
+    user.privateProgress ? [] : getLeaderboard(5, 7),
+    getActiveDays(user.id),
+  ]);
+  const level = levelFor(data.points);
+  const streak = currentStreak(days);
   const inProgress = data.courses.filter((c) => !c.completedAt);
   const current = inProgress.find((c) => c.next) ?? inProgress[0];
   const earned = new Set(data.badges.map((b) => b.badgeKey));
 
   const stats = [
     { label: "Courses in progress", value: inProgress.length, icon: BookOpen },
-    { label: "Points earned", value: data.points, icon: Star, accent: true },
+    { label: "Day streak", value: streak, icon: Flame, accent: streak > 0 },
     { label: "Badges", value: data.badges.length, icon: Award },
   ];
 
@@ -53,6 +60,29 @@ async function Dashboard() {
         <h1 className="text-2xl font-bold sm:text-3xl">Welcome back, {user.name.split(" ")[0]}</h1>
         <p className="text-subtle">Pick up where you left off.</p>
       </header>
+
+      <section aria-labelledby="level" className="rounded-card border border-line bg-paper p-4 sm:p-5">
+        <div className="flex items-center gap-4">
+          <span className="relative inline-flex size-16 shrink-0 items-center justify-center rounded-full bg-ink font-display text-2xl font-bold text-brand" aria-hidden>
+            {level.level}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p id="level" className="eyebrow">
+              Level {level.level} · {level.title}
+            </p>
+            <p className="mt-0.5 font-display text-2xl font-bold">
+              {data.points} <span className="text-base font-semibold text-subtle">XP</span>
+            </p>
+            <div className="mt-2">
+              <ProgressBar value={level.pct} label="Progress to next level" />
+            </div>
+            <p className="mt-1 text-xs text-subtle">
+              {level.nextXp ? `${level.toNext} XP to level ${level.level + 1}` : "Top level reached. Legendary!"} · Earn XP for
+              lessons, quizzes, projects and reviews.
+            </p>
+          </div>
+        </div>
+      </section>
 
       <dl className="grid grid-cols-3 gap-3">
         {stats.map(({ label, value, icon: Icon, accent }) => (
@@ -149,8 +179,8 @@ async function Dashboard() {
       </section>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-        <section aria-labelledby="badges" className="rounded-card border border-line bg-paper p-4 sm:p-5">
-          <h2 id="badges" className="text-lg font-bold">
+        <section id="badges" aria-labelledby="badges-title" className="scroll-mt-24 rounded-card border border-line bg-paper p-4 sm:p-5">
+          <h2 id="badges-title" className="text-lg font-bold">
             Badges
           </h2>
           <p className="text-sm text-subtle">
@@ -182,9 +212,14 @@ async function Dashboard() {
         </section>
 
         <section aria-labelledby="leaderboard" className="rounded-card border border-line bg-paper p-4 sm:p-5">
-          <h2 id="leaderboard" className="flex items-center gap-2 text-lg font-bold">
-            <Trophy className="size-5 text-brand" aria-hidden /> Leaderboard
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="leaderboard" className="flex items-center gap-2 text-lg font-bold">
+              <Trophy className="size-5 text-brand" aria-hidden /> This week
+            </h2>
+            <Link href="/leaderboard" className="text-sm font-semibold text-brand-ink hover:underline">
+              Full leaderboard
+            </Link>
+          </div>
           {user.privateProgress ? (
             <p className="mt-2 text-sm text-subtle">
               <strong className="text-ink">Private progress mode is on.</strong> You are tracking only your own growth and
@@ -204,11 +239,9 @@ async function Dashboard() {
                     className={cx("flex items-center gap-3 rounded-lg px-2 py-1.5", me && "bg-brand-tint font-semibold")}
                   >
                     <span className="w-5 text-center text-sm font-bold text-subtle">{i + 1}</span>
-                    <span className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-xs font-bold text-brand" aria-hidden>
-                      {initials(r.name)}
-                    </span>
+                    <Avatar name={r.name} avatarId={r.avatarId} size="xs" />
                     <span className="flex-1 truncate text-sm">{me ? "You" : r.name.split(" ")[0]}</span>
-                    <span className="text-sm font-semibold">{r.points} pts</span>
+                    <span className="text-sm font-semibold">{r.points} XP</span>
                   </li>
                 );
               })}

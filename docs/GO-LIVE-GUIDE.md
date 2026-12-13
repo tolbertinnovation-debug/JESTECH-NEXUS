@@ -114,6 +114,12 @@ need the SQL Editor again for this.
 - **Courses:** the 7 courses other than Cassava are outlines only. Ask reviewers to write the lessons in
   **Courses & lessons**, or move a course **Back to draft** to hide it until it's ready.
 - **Cassava course:** have the agriculture reviewer check it, then enter their name in the **Reviewer** field.
+- **Final quizzes:** each course has a 5-question final quiz. Ask the subject reviewer to check the questions
+  under **Final quiz** on each course page.
+- **WhatsApp button:** in Vercel → **Settings** → **Environment Variables**, add `WHATSAPP_NUMBER` with the
+  institution's number (digits only, with 231 in front), then **Redeploy**.
+- **Instructors:** share the **Teach on Nexus** link (`/register?as=expert`) with experts and institutions.
+  Check new courses under **Courses** and publish them, or press **Request changes** with notes.
 
 ---
 

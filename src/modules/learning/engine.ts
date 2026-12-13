@@ -8,28 +8,47 @@ import {
   enrollments,
   lessonProgress,
   lessons,
+  courses,
   pointsLedger,
+  quizAttempts,
+  quizQuestions,
   submissions,
   userBadges,
 } from "@/db/schema";
+import { notify } from "@/modules/notifications/notify";
+import { BADGES, POINTS, type BadgeKey } from "./levels";
 
-export const POINTS = { lesson: 10, submission: 20, approved: 50 } as const;
-
-export const BADGES = {
-  "first-lesson": { name: "First lesson", description: "Completed your first lesson" },
-  "quick-starter": { name: "Quick starter", description: "Completed 3 lessons" },
-  "project-submitted": { name: "Project submitted", description: "Submitted your first project" },
-  "course-complete": { name: "Course complete", description: "Earned your first certificate" },
-} as const;
-export type BadgeKey = keyof typeof BADGES;
+export { BADGES, POINTS, type BadgeKey };
 
 export async function awardPoints(userId: string, amount: number, reason: string, refId: string) {
   // Unique (user, reason, ref) index makes this idempotent.
   await db.insert(pointsLedger).values({ userId, amount, reason, refId }).onConflictDoNothing();
 }
 
+/** Award a badge once, and tell the learner the first time. */
 export async function awardBadge(userId: string, badgeKey: BadgeKey) {
-  await db.insert(userBadges).values({ userId, badgeKey }).onConflictDoNothing();
+  const inserted = await db.insert(userBadges).values({ userId, badgeKey }).onConflictDoNothing().returning();
+  if (inserted.length)
+    await notify(userId, {
+      kind: "badge",
+      title: `New badge: ${BADGES[badgeKey].name}`,
+      body: BADGES[badgeKey].description,
+      href: "/dashboard#badges",
+    });
+}
+
+export async function courseHasQuiz(courseId: string) {
+  const [r] = await db.select({ n: count() }).from(quizQuestions).where(eq(quizQuestions.courseId, courseId));
+  return (r?.n ?? 0) > 0;
+}
+
+export async function hasPassedQuiz(userId: string, courseId: string) {
+  const [r] = await db
+    .select({ id: quizAttempts.id })
+    .from(quizAttempts)
+    .where(and(eq(quizAttempts.userId, userId), eq(quizAttempts.courseId, courseId), eq(quizAttempts.passed, true)))
+    .limit(1);
+  return !!r;
 }
 
 export async function lessonCountForCourse(courseId: string) {
@@ -60,7 +79,8 @@ function certificateCode() {
 }
 
 /**
- * Completion rule: every lesson finished AND the course's practical project approved by a mentor.
+ * Completion rule: every lesson finished, the end-of-course quiz passed (if the course has one)
+ * AND the course's practical project approved by a mentor.
  * Issues the certificate once (unique user+course index).
  */
 export async function maybeIssueCertificate(userId: string, courseId: string) {
@@ -73,6 +93,7 @@ export async function maybeIssueCertificate(userId: string, courseId: string) {
     .where(and(eq(submissions.userId, userId), eq(submissions.courseId, courseId), eq(submissions.status, "APPROVED")))
     .limit(1);
   if (!approved) return null;
+  if ((await courseHasQuiz(courseId)) && !(await hasPassedQuiz(userId, courseId))) return null;
 
   const [cert] = await db
     .insert(certificates)
@@ -83,6 +104,18 @@ export async function maybeIssueCertificate(userId: string, courseId: string) {
     .update(enrollments)
     .set({ completedAt: sql`coalesce(${enrollments.completedAt}, now())` })
     .where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)));
-  if (cert) await awardBadge(userId, "course-complete");
+  if (cert) {
+    await awardPoints(userId, POINTS.certificate, "certificate", courseId);
+    await awardBadge(userId, "course-complete");
+    const [{ n }] = (await db.select({ n: count() }).from(certificates).where(eq(certificates.userId, userId))) as [{ n: number }];
+    if (n >= 3) await awardBadge(userId, "three-courses");
+    const [c] = await db.select({ title: courses.title }).from(courses).where(eq(courses.id, courseId));
+    await notify(userId, {
+      kind: "certificate",
+      title: `Congratulations! You completed ${c?.title ?? "your course"}`,
+      body: "Your certificate is ready to view, print or share.",
+      href: `/certificates/${cert.code}`,
+    });
+  }
   return cert ?? null;
 }

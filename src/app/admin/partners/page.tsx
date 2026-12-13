@@ -1,6 +1,7 @@
 import { Suspense } from "react";
+import { ImageUpload } from "@/components/image-upload";
 import { AdminForm } from "@/components/admin-form";
-import { AdminTitle, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
+import { AdminTitle, NewButton, InlineAction, Panel, StatusBadge, Table, Td } from "@/components/admin-ui";
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { createPartnerAction, setPartnerStatusAction } from "@/modules/admin/actions";
@@ -27,7 +28,9 @@ async function Partners({ searchParams }: Props) {
       <AdminTitle
         title="Partners"
         intro="A partner can be approved only with a formal agreement reference. No implied endorsement."
-      />
+      >
+        <NewButton label="Add partner" />
+      </AdminTitle>
       {sp.error === "agreement" && (
         <p role="alert" className="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-800">
           Enter the formal agreement reference before approving this partner.
@@ -69,7 +72,7 @@ async function Partners({ searchParams }: Props) {
           </tr>
         ))}
       </Table>
-      <Panel title="Add partner" className="mt-6">
+      <Panel title="Add partner" className="mt-6" id="new">
         <AdminForm action={createPartnerAction} submitLabel="Add partner" resetOnSuccess>
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Organisation name" htmlFor="name">
@@ -88,12 +91,10 @@ async function Partners({ searchParams }: Props) {
               <Input id="collaborationArea" name="collaborationArea" required />
             </Field>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <ImageUpload kind="logo" name="logoUrl" valueAs="url" label="Logo (optional)" hint="Use the logo the partner approved." className="max-w-xs" />
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Website" htmlFor="website" hint="https://…">
               <Input id="website" name="website" type="url" />
-            </Field>
-            <Field label="Approved logo link" htmlFor="logoUrl">
-              <Input id="logoUrl" name="logoUrl" />
             </Field>
             <Field label="Agreement reference" htmlFor="agreementRef" hint="Required to approve">
               <Input id="agreementRef" name="agreementRef" />

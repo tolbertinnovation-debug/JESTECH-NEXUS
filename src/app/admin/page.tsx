@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowRight, BookOpen, CheckCircle2, Clock, Inbox, Library, Lightbulb, Mail, Users } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Clock, Handshake, Inbox, Library, Lightbulb, Mail, Users } from "lucide-react";
 import { Panel, StatusBadge } from "@/components/admin-ui";
 import { cx } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
@@ -23,6 +24,8 @@ export default function AdminHome() {
 }
 
 async function Overview() {
+  const signedIn = await requireUser(undefined, "/admin");
+  if (!can(signedIn.role, "edit_content") && can(signedIn.role, "author_courses")) redirect("/admin/courses");
   const user = await requireUser("edit_content", "/admin");
   const isAdmin = can(user.role, "manage_users");
   const [o, audit] = await Promise.all([getOverview(), isAdmin ? recentAudit(8) : []]);
@@ -35,10 +38,11 @@ async function Overview() {
   ];
 
   const actions = [
-    { label: "New course", href: "/admin/courses", icon: BookOpen, show: true },
-    { label: "Add library resource", href: "/admin/library", icon: Library, show: true },
-    { label: "Add an expert", href: "/admin/experts", icon: Users, show: can(user.role, "manage_listings") },
-    { label: "Post a challenge", href: "/admin/innovation", icon: Lightbulb, show: can(user.role, "manage_listings") },
+    { label: "New course", href: "/admin/courses#new", icon: BookOpen, show: true },
+    { label: "Add library resource", href: "/admin/library#new", icon: Library, show: true },
+    { label: "Add an expert", href: "/admin/experts#new", icon: Users, show: can(user.role, "manage_listings") },
+    { label: "Add a partner", href: "/admin/partners#new", icon: Handshake, show: can(user.role, "manage_listings") },
+    { label: "Post a challenge", href: "/admin/innovation#new", icon: Lightbulb, show: can(user.role, "manage_listings") },
   ].filter((a) => a.show);
 
   const queue = [

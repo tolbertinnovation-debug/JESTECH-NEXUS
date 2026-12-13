@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { auditLog, submissions } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { awardPoints, maybeIssueCertificate, POINTS } from "@/modules/learning/engine";
+import { notify } from "@/modules/notifications/notify";
 import { getSubmissionForReview } from "./data";
 
 export type ReviewState = { errors?: Record<string, string> };
@@ -37,6 +38,12 @@ export async function reviewSubmissionAction(_prev: ReviewState, formData: FormD
     entityId: sub.id,
   });
 
+  await notify(sub.userId, {
+    kind: "submission-reviewed",
+    title: parsed.data.decision === "APPROVED" ? `Project approved: ${sub.courseTitle}` : `Changes requested: ${sub.courseTitle}`,
+    body: parsed.data.feedback.slice(0, 200),
+    href: "/dashboard/submissions",
+  });
   if (parsed.data.decision === "APPROVED") {
     await awardPoints(sub.userId, POINTS.approved, "approved", sub.courseId);
     await maybeIssueCertificate(sub.userId, sub.courseId);

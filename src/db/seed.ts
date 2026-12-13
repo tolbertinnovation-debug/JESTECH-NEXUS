@@ -1,4 +1,5 @@
 /* Seeds development data. Run with: npm run db:seed (idempotent: skips if courses exist). */
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { statSync } from "node:fs";
@@ -13,6 +14,7 @@ import {
 } from "./seed-data";
 import { hashPassword } from "../lib/password";
 import lessonVideos from "./lesson-videos.json";
+import { quizSeeds } from "./content/quizzes";
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const db = drizzle(pool, { schema: s });
@@ -50,6 +52,30 @@ function videoFor(courseSlug: string, lessonSlug: string) {
   return v ? { ...v, videoCredit: videos.credit } : {};
 }
 
+/** Adds the final quiz to seeded courses that have no questions yet. Safe to run on every deploy. */
+async function seedQuizzes() {
+  let added = 0;
+  for (const [slug, questions] of Object.entries(quizSeeds)) {
+    const [course] = await db
+      .select({ id: s.courses.id })
+      .from(s.courses)
+      .where(eq(s.courses.slug, slug))
+      .limit(1);
+    if (!course) continue;
+    const [has] = await db
+      .select({ id: s.quizQuestions.id })
+      .from(s.quizQuestions)
+      .where(eq(s.quizQuestions.courseId, course.id))
+      .limit(1);
+    if (has) continue;
+    await db
+      .insert(s.quizQuestions)
+      .values(questions.map((q, i) => ({ ...q, courseId: course.id, position: i + 1 })));
+    added++;
+  }
+  if (added) console.log(`Added final quizzes to ${added} course(s).`);
+}
+
 async function main() {
   const existing = await db
     .select({ id: s.courses.id })
@@ -59,6 +85,7 @@ async function main() {
     console.log(
       "Database already seeded — run `npm run db:reset` to start over.",
     );
+    await seedQuizzes();
     return;
   }
 
@@ -95,6 +122,14 @@ async function main() {
           email: "student@nexus.local",
           passwordHash,
           role: "STUDENT",
+        },
+        {
+          name: "Instructor Demo",
+          email: "instructor@nexus.local",
+          passwordHash,
+          role: "INSTRUCTOR",
+          accountType: "EXPERT",
+          headline: "Agriculture trainer",
         },
       ])
       .returning();
@@ -152,6 +187,8 @@ async function main() {
     }
   }
 
+  await seedQuizzes();
+
   if (!demo) {
     console.log(
       "Seeded courses and library (no demo accounts or sample listings).",
@@ -187,7 +224,7 @@ async function main() {
     );
 
   console.log(
-    `Seeded. Dev accounts (password "${DEV_PASSWORD}"): admin@, editor@, mentor@, student@nexus.local`,
+    `Seeded. Dev accounts (password "${DEV_PASSWORD}"): admin@, editor@, mentor@, instructor@, student@nexus.local`,
   );
 }
 

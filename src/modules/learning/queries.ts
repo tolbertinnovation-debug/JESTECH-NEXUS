@@ -4,11 +4,14 @@ import { db } from "@/db";
 import {
   certificates,
   courseModules,
+  courseRatings,
   courses,
   enrollments,
   lessonProgress,
   lessons,
   pointsLedger,
+  quizAttempts,
+  quizQuestions,
   submissions,
   userBadges,
   users,
@@ -32,7 +35,49 @@ export async function getCourseProgress(userId: string, courseId: string) {
     .from(certificates)
     .where(and(eq(certificates.userId, userId), eq(certificates.courseId, courseId)))
     .limit(1);
-  return { enrolled: !!enrolment, completedLessonIds: new Set(done.map((d) => d.lessonId)), certificateCode: cert?.code };
+  const [[best], [rating], [approved]] = await Promise.all([
+    db
+      .select({ score: quizAttempts.score, total: quizAttempts.total, passed: quizAttempts.passed })
+      .from(quizAttempts)
+      .where(and(eq(quizAttempts.userId, userId), eq(quizAttempts.courseId, courseId)))
+      .orderBy(desc(quizAttempts.passed), desc(quizAttempts.score))
+      .limit(1),
+    db
+      .select({ stars: courseRatings.stars, comment: courseRatings.comment })
+      .from(courseRatings)
+      .where(and(eq(courseRatings.userId, userId), eq(courseRatings.courseId, courseId))),
+    db
+      .select({ status: submissions.status })
+      .from(submissions)
+      .where(and(eq(submissions.userId, userId), eq(submissions.courseId, courseId)))
+      .orderBy(desc(submissions.createdAt))
+      .limit(1),
+  ]);
+  return {
+    enrolled: !!enrolment,
+    completedLessonIds: new Set(done.map((d) => d.lessonId)),
+    certificateCode: cert?.code,
+    quiz: best ?? null,
+    rating: rating ?? null,
+    submission: approved?.status ?? null,
+  };
+}
+
+/** Quiz questions for learners (correct answers included only for grading on the results view). */
+export async function getQuiz(courseId: string) {
+  return db
+    .select()
+    .from(quizQuestions)
+    .where(eq(quizQuestions.courseId, courseId))
+    .orderBy(asc(quizQuestions.position));
+}
+
+export async function getQuizAttempt(userId: string, attemptId: string) {
+  const [a] = await db
+    .select()
+    .from(quizAttempts)
+    .where(and(eq(quizAttempts.id, attemptId), eq(quizAttempts.userId, userId)));
+  return a ?? null;
 }
 
 export async function getDashboard(userId: string) {
@@ -83,16 +128,32 @@ export async function getDashboard(userId: string) {
   };
 }
 
-/** Class leaderboard — excludes learners who chose private progress mode. */
-export async function getLeaderboard(limit = 5) {
+/** Leaderboard — excludes learners who chose private progress mode. `days` limits it to recent XP. */
+export async function getLeaderboard(limit = 5, days?: number) {
+  const since = days ? sql`and ${pointsLedger.createdAt} > now() - make_interval(days => ${days})` : sql``;
   return db
-    .select({ id: users.id, name: users.name, points: sql<number>`coalesce(sum(${pointsLedger.amount}), 0)::int` })
+    .select({
+      id: users.id,
+      name: users.name,
+      avatarId: users.avatarId,
+      verifiedAt: users.verifiedAt,
+      points: sql<number>`coalesce(sum(${pointsLedger.amount}), 0)::int`,
+    })
     .from(users)
-    .leftJoin(pointsLedger, eq(pointsLedger.userId, users.id))
-    .where(and(eq(users.privateProgress, false), eq(users.role, "STUDENT")))
+    .innerJoin(pointsLedger, sql`${pointsLedger.userId} = ${users.id} ${since}`)
+    .where(eq(users.privateProgress, false))
     .groupBy(users.id)
-    .orderBy(desc(sql`coalesce(sum(${pointsLedger.amount}), 0)`))
+    .orderBy(desc(sql`coalesce(sum(${pointsLedger.amount}), 0)`), asc(users.name))
     .limit(limit);
+}
+
+/** Days (UTC, YYYY-MM-DD) with any learning activity in the last 60 days, for the streak counter. */
+export async function getActiveDays(userId: string) {
+  const rows = await db
+    .selectDistinct({ d: sql<string>`to_char(${pointsLedger.createdAt} at time zone 'UTC', 'YYYY-MM-DD')` })
+    .from(pointsLedger)
+    .where(and(eq(pointsLedger.userId, userId), sql`${pointsLedger.createdAt} > now() - interval '60 days'`));
+  return rows.map((r) => r.d);
 }
 
 export async function getMySubmissions(userId: string) {
@@ -139,6 +200,9 @@ export async function getCertificate(code: string) {
       name: users.name,
       courseTitle: courses.title,
       courseSlug: courses.slug,
+      instructor: sql<
+        string | null
+      >`(select coalesce(o.organisation, o.name) from users o where o.id = ${courses.ownerId} and o.role in ('INSTRUCTOR', 'MENTOR'))`,
     })
     .from(certificates)
     .innerJoin(users, eq(users.id, certificates.userId))

@@ -13,10 +13,23 @@ export const statusTone = {
   IN_PROGRESS: "muted",
   CLOSED: "outline",
   OPEN: "dark",
+  REJECTED: "outline",
 } as const;
 
 export function StatusBadge({ status }: { status: keyof typeof statusTone }) {
   return <Badge tone={statusTone[status]}>{status.replace("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</Badge>;
+}
+
+/** A "+ New …" button that jumps to the create form further down the page. */
+export function NewButton({ label, href = "#new" }: { label: string; href?: string }) {
+  return (
+    <a
+      href={href}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-brand bg-brand px-4 font-display text-sm font-semibold text-ink hover:bg-brand-dark"
+    >
+      <span aria-hidden>+</span> {label}
+    </a>
+  );
 }
 
 export function AdminTitle({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {
@@ -31,9 +44,9 @@ export function AdminTitle({ title, intro, children }: { title: string; intro?: 
   );
 }
 
-export function Panel({ title, children, className }: { title?: string; children: ReactNode; className?: string }) {
+export function Panel({ title, children, className, id }: { title?: string; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={"rounded-card border border-line bg-paper p-5 " + (className ?? "")}>
+    <section id={id} className={"scroll-mt-6 rounded-card border border-line bg-paper p-5 target:ring-2 target:ring-brand " + (className ?? "")}>
       {title && <h2 className="mb-4 font-display font-semibold">{title}</h2>}
       {children}
     </section>
