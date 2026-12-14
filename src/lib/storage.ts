@@ -1,9 +1,12 @@
 /**
  * Where uploaded library files are stored.
  *
- *  - "blob":  Vercel Blob (production). Turned on by connecting a Blob store to the Vercel
- *             project, which sets BLOB_READ_WRITE_TOKEN. Files go straight from the admin's
- *             browser to storage, so large PDFs and videos skip the server's request size limit.
+ *  - "blob-presigned": Vercel Blob connected the current way (OIDC). Connecting a Blob store to
+ *             the Vercel project sets BLOB_STORE_ID (and BLOB_WEBHOOK_PUBLIC_KEY); the server signs
+ *             a short-lived upload URL with the project's OIDC identity. No secret token is stored.
+ *  - "blob":  Vercel Blob with an older read-write token (BLOB_READ_WRITE_TOKEN).
+ *             In both blob modes files go straight from the admin's browser to storage, so large
+ *             PDFs and videos skip the server's request size limit.
  *  - "local": a folder on the server's disk (development, CI, or a self-hosted server).
  *             Set UPLOAD_DIR to choose the folder (default .data/uploads).
  *  - "none":  on Vercel without a Blob store: uploads are off; admins can still paste a link.
@@ -11,9 +14,10 @@
  * This file has no server-only imports so the rules below can be shared with the browser.
  */
 
-export type StorageMode = "blob" | "local" | "none";
+export type StorageMode = "blob-presigned" | "blob" | "local" | "none";
 
 export function storageMode(): StorageMode {
+  if (process.env.BLOB_STORE_ID) return "blob-presigned";
   if (process.env.BLOB_READ_WRITE_TOKEN) return "blob";
   if (process.env.VERCEL) return "none";
   return "local";

@@ -129,22 +129,27 @@ export function FileUpload({
       });
     setStatus({ kind: "uploading", name: file.name, percent: 0 });
 
+    let finished = false;
     try {
       let url: string;
-      if (mode === "blob") {
-        const { upload } = await import("@vercel/blob/client");
-        const blob = await upload(`${folder}/${safeFileName(file.name, type)}`, file, {
+      if (mode === "blob" || mode === "blob-presigned") {
+        const client = await import("@vercel/blob/client");
+        const send = mode === "blob" ? client.upload : client.uploadPresigned;
+        const blob = await send(`${folder}/${safeFileName(file.name, type)}`, file, {
           access: "public",
           handleUploadUrl: "/api/uploads",
           contentType: type,
           multipart: file.size > 20 * 1024 * 1024,
+          // The SDK throttles progress events, so one can arrive after the upload has finished.
           onUploadProgress: ({ percentage }) =>
+            !finished &&
             setStatus({
               kind: "uploading",
               name: file.name,
               percent: Math.round(percentage),
             }),
         });
+        finished = true;
         url = blob.url;
       } else {
         url = await uploadLocal(file, (percent) => setStatus({ kind: "uploading", name: file.name, percent }));
@@ -161,6 +166,7 @@ export function FileUpload({
       }
       setStatus({ kind: "done", name: file.name, size: file.size, savedFrom });
     } catch (e) {
+      finished = true;
       setStatus({
         kind: "error",
         message: (e as Error).message || "Upload failed. Check your connection and try again.",

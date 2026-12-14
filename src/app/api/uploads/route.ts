@@ -1,4 +1,5 @@
-import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
+import { issueSignedToken } from "@vercel/blob";
+import { handleUpload, handleUploadPresigned, type HandleUploadBody, type HandleUploadPresignedBody } from "@vercel/blob/client";
 import { getCurrentUser } from "@/lib/auth";
 import { saveLocal } from "@/lib/local-uploads";
 import { can } from "@/lib/rbac";
@@ -17,7 +18,8 @@ const wrongType = "Only PDF, EPUB, MP4/WebM video and MP3/M4A/OGG audio files ca
 
 /**
  * Library file uploads, for editors and admins.
- * - Vercel Blob: issues a short-lived token so the browser uploads straight to storage.
+ * - Vercel Blob: issues a short-lived token (or presigned URL, for stores connected with OIDC)
+ *   so the browser uploads straight to storage.
  * - Local disk: receives the file (multipart form, field "file") and stores it under UPLOAD_DIR.
  */
 export async function POST(request: Request) {
@@ -27,25 +29,46 @@ export async function POST(request: Request) {
       error: "File uploads are not set up yet. Paste a link instead.",
     });
 
-  if (mode === "blob") {
-    let body: HandleUploadBody;
+  if (mode === "blob" || mode === "blob-presigned") {
+    let body: HandleUploadBody | HandleUploadPresignedBody;
     try {
-      body = (await request.json()) as HandleUploadBody;
+      body = (await request.json()) as HandleUploadBody | HandleUploadPresignedBody;
     } catch {
       return json(400, { error: "Bad upload request." });
     }
+    const check = async (pathname: string) => {
+      if (!(await mayUpload())) throw new Error("Not allowed");
+      if (!/^(library|lessons)\//.test(pathname) || !uploadTypeOf(pathname, "")) throw new Error(wrongType);
+    };
+    const limits = { allowedContentTypes: Object.keys(UPLOAD_TYPES), maximumSizeInBytes: maxUploadBytes() };
     try {
+      if (mode === "blob-presigned") {
+        if (body.type !== "blob.generate-presigned-url") return json(400, { error: "Bad upload request." });
+        const result = await handleUploadPresigned({
+          request,
+          body,
+          // Only used to verify upload-completed callbacks, which this route never asks for.
+          webhookPublicKey: process.env.BLOB_WEBHOOK_PUBLIC_KEY || "unused",
+          getSignedToken: async (pathname) => {
+            await check(pathname);
+            const token = await issueSignedToken({
+              pathname,
+              operations: ["put"],
+              validUntil: Date.now() + 60 * 60 * 1000,
+              ...limits,
+            });
+            return { token, urlOptions: { ...limits, addRandomSuffix: true } };
+          },
+        });
+        return json(200, result);
+      }
+      if (body.type !== "blob.generate-client-token") return json(400, { error: "Bad upload request." });
       const result = await handleUpload({
         request,
         body,
         onBeforeGenerateToken: async (pathname) => {
-          if (!(await mayUpload())) throw new Error("Not allowed");
-          if (!/^(library|lessons)\//.test(pathname) || !uploadTypeOf(pathname, "")) throw new Error(wrongType);
-          return {
-            allowedContentTypes: Object.keys(UPLOAD_TYPES),
-            maximumSizeInBytes: maxUploadBytes(),
-            addRandomSuffix: true,
-          };
+          await check(pathname);
+          return { ...limits, addRandomSuffix: true };
         },
       });
       return json(200, result);

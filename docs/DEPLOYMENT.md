@@ -52,10 +52,12 @@ Admins and editors upload library files (PDF, EPUB, MP4/WebM video, MP3/M4A/OGG 
 **Admin → Library**. Files go straight from the browser to Vercel Blob, so large files skip the
 server's 4.5 MB request limit.
 
-1. In Vercel, open the project → **Storage** → **Create Database** → **Blob** → name it
-   `jestech-nexus-files` → **Create**.
-2. Connect it to the project for **Production** and **Preview**. Vercel adds `BLOB_READ_WRITE_TOKEN`
-   for you. Never paste that token anywhere else.
+1. In Vercel, open the project → **Storage** → **Create Database** → **Blob** → choose **Public**
+   access → name it (the live site uses `jestech-files`) → **Create**.
+2. Connect it to the project for **Production** and **Preview**, with the prefix `BLOB`. Vercel now
+   connects stores with OIDC and adds `BLOB_STORE_ID` and `BLOB_WEBHOOK_PUBLIC_KEY`; no secret is
+   stored. Older stores add `BLOB_READ_WRITE_TOKEN` instead. The site works with either. Never paste a
+   token anywhere else.
 3. **Redeploy** (Deployments → ⋯ → Redeploy) so the site picks it up.
 
 Until a store is connected, the upload box says uploads are off and admins can still paste links.

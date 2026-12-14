@@ -11,12 +11,22 @@ describe("upload storage mode", () => {
 
   it("uses Vercel Blob when a store is connected, local disk off Vercel, and nothing otherwise", () => {
     delete process.env.BLOB_READ_WRITE_TOKEN;
+    delete process.env.BLOB_STORE_ID;
     delete process.env.VERCEL;
     expect(storageMode()).toBe("local");
     process.env.VERCEL = "1";
     expect(storageMode()).toBe("none");
     process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_x";
     expect(storageMode()).toBe("blob");
+  });
+
+  it("prefers presigned uploads when the store is connected with OIDC (BLOB_STORE_ID)", () => {
+    delete process.env.BLOB_READ_WRITE_TOKEN;
+    process.env.VERCEL = "1";
+    process.env.BLOB_STORE_ID = "store_abc";
+    expect(storageMode()).toBe("blob-presigned");
+    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_x";
+    expect(storageMode()).toBe("blob-presigned");
   });
 
   it("reads the size limit from UPLOAD_MAX_MB", () => {
