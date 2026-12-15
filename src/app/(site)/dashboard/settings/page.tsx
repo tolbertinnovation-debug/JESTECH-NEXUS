@@ -109,10 +109,10 @@ async function Settings() {
               <Field label="I will teach as" htmlFor="accountType">
                 <Select id="accountType" name="accountType" defaultValue="EXPERT">
                   <option value="EXPERT">An individual expert</option>
-                  <option value="INSTITUTION">An institution</option>
+                  <option value="INSTITUTION">An organisation</option>
                 </Select>
               </Field>
-              <Field label="Institution name (if any)" htmlFor="organisation">
+              <Field label="Organisation name (if any)" htmlFor="organisation">
                 <Input id="organisation" name="organisation" />
               </Field>
             </div>

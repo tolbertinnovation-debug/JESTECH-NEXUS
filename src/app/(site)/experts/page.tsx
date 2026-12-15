@@ -7,8 +7,8 @@ import { Avatar } from "@/components/avatar";
 import { EXPERT_AREAS, getApprovedExperts, getExpertOptions } from "@/modules/directory/queries";
 
 export const metadata: Metadata = {
-  title: "Experts and consultancy",
-  description: "Approved technical professionals, trainers and consultants. Send a consultation inquiry.",
+  title: "Ask an expert",
+  description: "Trained professionals who can help you. Tell us your problem and we will find the right expert.",
 };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -17,7 +17,7 @@ export default async function ExpertsPage({ searchParams }: Props) {
   const options = await getExpertOptions();
   return (
     <>
-      <PageHeader title="Experts and consultancy" intro="Approved technical professionals, trainers and consultants." />
+      <PageHeader title="Ask an expert" intro="Trained professionals who can help you with a problem. We check every expert before they appear here." />
       <div className="container-page grid grid-cols-1 gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Suspense fallback={<div className="h-64" aria-busy />}>
           <ExpertList searchParams={searchParams} />
@@ -25,12 +25,12 @@ export default async function ExpertsPage({ searchParams }: Props) {
         <aside id="inquiry" className="scroll-mt-4">
           <Card className="p-5">
             <h2 className="text-lg font-bold">Consultation inquiry</h2>
-            <p className="mt-1 mb-4 text-sm text-subtle">We will connect you with a suitable expert.</p>
+            <p className="mt-1 mb-4 text-sm text-subtle">Tell us your problem. We will find the right expert and contact you.</p>
             <InquiryForm
               type="CONSULTATION"
               subjectOptions={EXPERT_AREAS}
               experts={options}
-              footnote="Educational information is not professional advice."
+              footnote="Our help is for learning. It does not replace a lawyer, doctor or other professional."
             />
           </Card>
         </aside>
@@ -67,15 +67,14 @@ async function ExpertList({ searchParams }: Props) {
                 <p className="mt-2 text-sm text-ink-muted">{x.bio}</p>
               </div>
               <a href="#inquiry" className={buttonClass("primary", "sm")}>
-                Request consultation
+                Ask for help
               </a>
             </li>
           ))}
         </ul>
       )}
       <p className="mt-6 text-sm text-subtle">
-        Every expert profile is reviewed and approved by an admin before it appears, with identity, qualifications
-        and consent confirmed.
+        We check each expert&apos;s ID and qualifications, and get their permission, before they appear here.
       </p>
     </section>
   );

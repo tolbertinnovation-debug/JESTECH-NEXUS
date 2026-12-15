@@ -4,25 +4,25 @@ import { ButtonLink, Card, IconTile, PageHeader } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "JesTech Nexus: a digital innovation and talent ecosystem for Liberia.",
+  description: "JesTech Nexus: learn useful skills, get expert help and solve real problems in Liberia.",
 };
 
 const pillars = [
-  { icon: BookOpen, title: "Learn and apply", text: "Structured courses in AI, web development, cybersecurity, data analysis, design, digital productivity, agriculture and entrepreneurship, each ending in a practical activity." },
-  { icon: Download, title: "Knowledge access", text: "A searchable digital library. Read online, or download permitted files with visible sizes for offline use in low-connectivity areas." },
-  { icon: Users, title: "Local expertise", text: "Approved expert profiles and a simple consultation inquiry form connect people with qualified professionals." },
-  { icon: Globe, title: "Partners", text: "Institutions, NGOs, companies and communities collaborate with us. Only formally agreed partners are listed." },
-  { icon: Lightbulb, title: "Local innovation", text: "Real community challenges, solution proposals, case studies and prototypes, with only verified outcomes reported." },
-  { icon: Layers, title: "Run responsibly", text: "Role-based tools let authorised staff manage courses, resources, experts, partners and inquiries." },
+  { icon: BookOpen, title: "Learn skills", text: "Step-by-step courses in farming, business, AI, websites, online safety, data and design. Each one ends with a hands-on task." },
+  { icon: Download, title: "Free library", text: "Books and guides you can read online, or download to use where the internet is weak." },
+  { icon: Users, title: "Local experts", text: "Checked experts you can ask for help. Fill in one short form and we connect you." },
+  { icon: Globe, title: "Partners", text: "Schools, NGOs, companies and communities that work with us. We only list partners who signed an agreement." },
+  { icon: Lightbulb, title: "Community challenges", text: "Real problems from our communities. Share your idea and see projects others have built." },
+  { icon: Layers, title: "Run with care", text: "Only trained JesTech staff can change courses, books, experts and partner details." },
 ];
 
 const principles = [
-  ["Local impact first", "Education, agriculture, livelihoods, public services and community needs lead."],
-  ["Learning connected to action", "Projects, activities and evidence of skills, not only certificates."],
-  ["Built for Liberian conditions", "Mobile-first, lightweight pages, compressed files and offline downloads."],
-  ["Trust and honesty", "Expert review before publication, sources and dates shown, no unsupported impact claims."],
-  ["No implied endorsement", "No ministry or institution is shown as a partner until a formal agreement exists."],
-  ["Hybrid by design", "Online first, growing into in-person classes, workshops and mentorship."],
+  ["Local needs first", "Schools, farming, jobs and community needs come first."],
+  ["Learn by doing", "Projects and real tasks, not only certificates."],
+  ["Made for Liberia", "Works on cheap phones, uses little data and works offline."],
+  ["Honest and checked", "Experts check content first. We show sources and dates, and never make up results."],
+  ["No false partners", "We never call an organisation a partner until it signs an agreement."],
+  ["Online now, in person later", "We start online and will grow into classes, workshops and learning hubs."],
 ];
 
 export default function AboutPage() {
@@ -31,11 +31,11 @@ export default function AboutPage() {
       <PageHeader
         eyebrow="Journey Empowering Solutions Through Technology"
         title="About JesTech Nexus"
-        intro="A digital innovation and talent ecosystem where learning, local knowledge, expert consultation and partnerships come together to solve real challenges in Liberia. Nexus sits alongside JesTech Academy as part of one JesTech family."
+        intro="One place to learn useful skills, find free books, get help from experts and work with partners to solve real problems in Liberia. Nexus is part of the JesTech family, with JesTech Academy."
       />
       <div className="container-page space-y-12 py-10">
         <section>
-          <h2 className="text-2xl font-bold">The platform at a glance</h2>
+          <h2 className="text-2xl font-bold">What you can do here</h2>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {pillars.map(({ icon: Icon, title, text }) => (
               <li key={title}>
@@ -51,7 +51,7 @@ export default function AboutPage() {
           </ul>
         </section>
         <section>
-          <h2 className="text-2xl font-bold">Guiding principles</h2>
+          <h2 className="text-2xl font-bold">What we believe</h2>
           <ul className="mt-6 grid gap-x-8 gap-y-4 md:grid-cols-2">
             {principles.map(([t, d]) => (
               <li key={t} className="flex gap-3">
@@ -64,12 +64,12 @@ export default function AboutPage() {
           </ul>
         </section>
         <section className="rounded-card bg-ink p-8 text-center text-paper">
-          <p className="eyebrow">The guiding principle</p>
+          <p className="eyebrow">Our goal</p>
           <p className="mx-auto mt-3 max-w-2xl font-display text-2xl font-bold">
-            Help people learn, apply knowledge, access expertise, and contribute to solutions that matter locally.
+            Help people learn, use what they learn, get expert help and solve problems in their own communities.
           </p>
           <ButtonLink href="/register" className="mt-6">
-            Join Nexus
+            Sign up free
           </ButtonLink>
         </section>
       </div>

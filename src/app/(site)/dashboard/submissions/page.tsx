@@ -30,7 +30,7 @@ async function Submissions({ searchParams }: Props) {
       <h1 className="text-2xl font-bold">Submit your project</h1>
       <Card className="p-5">
         {courses.length === 0 ? (
-          <EmptyState title="Enrol in a course to submit its project">
+          <EmptyState title="Join a course first, then send its project here">
             <ButtonLink href="/courses" size="sm" className="mt-2">
               Explore courses
             </ButtonLink>
@@ -41,9 +41,9 @@ async function Submissions({ searchParams }: Props) {
       </Card>
 
       <section>
-        <h2 className="text-lg font-bold">My submissions</h2>
+        <h2 className="text-lg font-bold">Projects I sent</h2>
         {list.length === 0 ? (
-          <p className="mt-2 text-sm text-subtle">No submissions yet.</p>
+          <p className="mt-2 text-sm text-subtle">You have not sent a project yet.</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {list.map((s) => (

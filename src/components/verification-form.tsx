@@ -40,10 +40,10 @@ export function VerificationForm({ defaultName }: { defaultName: string }) {
         </div>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full legal name" htmlFor="legalName" hint="Exactly as printed on the document">
+        <Field label="Full name" htmlFor="legalName" hint="Write it exactly as it is on your ID">
           <Input id="legalName" name="legalName" defaultValue={defaultName} required />
         </Field>
-        <Field label="Issuing country" htmlFor="country">
+        <Field label="Country that gave you the ID" htmlFor="country">
           <Input id="country" name="country" defaultValue="Liberia" required />
         </Field>
       </div>

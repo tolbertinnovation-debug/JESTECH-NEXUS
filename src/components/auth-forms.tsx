@@ -10,8 +10,8 @@ import { Button, cx, Field, Input } from "./ui";
 
 const accountTypes = [
   { value: "LEARNER", label: "Student", text: "Take courses, earn badges and certificates", Icon: GraduationCap },
-  { value: "EXPERT", label: "Expert", text: "Teach your own courses as an individual", Icon: Presentation },
-  { value: "INSTITUTION", label: "Institution", text: "A school, NGO or company publishing courses", Icon: Building2 },
+  { value: "EXPERT", label: "Expert", text: "Teach your own courses", Icon: Presentation },
+  { value: "INSTITUTION", label: "Organisation", text: "A school, NGO or company that teaches", Icon: Building2 },
 ] as const;
 
 /** Where to return after auth, read in the browser so the form works before any server streaming. */
@@ -98,11 +98,11 @@ export function RegisterForm() {
         </div>
       </fieldset>
       {isOrg && (
-        <Field label="Institution name" htmlFor="organisation" error={e.organisation}>
+        <Field label="Organisation name" htmlFor="organisation" error={e.organisation}>
           <Input id="organisation" name="organisation" autoComplete="organization" defaultValue={state.values?.organisation} required />
         </Field>
       )}
-      <Field label={isOrg ? "Your name (account manager)" : "Full name"} htmlFor="name" error={e.name}>
+      <Field label={isOrg ? "Your name" : "Full name"} htmlFor="name" error={e.name}>
         <Input id="name" name="name" autoComplete="name" defaultValue={state.values?.name} required />
       </Field>
       <Field label="Email" htmlFor="email" error={e.email}>
@@ -113,7 +113,7 @@ export function RegisterForm() {
       </Field>
       {type !== "LEARNER" && (
         <p className="rounded-md bg-mist p-3 text-xs text-ink-muted">
-          You can draft courses and upload materials right away. JesTech reviews each course before it goes live.
+          You can start making courses right away. JesTech checks each course before learners can see it.
         </p>
       )}
       <Button type="submit" size="lg" className="w-full" disabled={pending}>

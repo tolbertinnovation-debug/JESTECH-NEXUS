@@ -17,7 +17,7 @@ export default function LeaderboardPage(props: Props) {
       <PageHeader
         eyebrow="Learn together"
         title="Leaderboard"
-        intro="Earn XP for every lesson, quiz, project and review. Learners who chose private progress mode are not shown."
+        intro="Earn XP points for every lesson, quiz, project and review. Learners who hide their progress are not shown."
       />
       <div className="container-page max-w-3xl py-8">
         <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-mist" aria-busy />}>

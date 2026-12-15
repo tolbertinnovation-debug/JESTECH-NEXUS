@@ -5,18 +5,18 @@ import { Badge, ButtonLink } from "@/components/ui";
 import { getFeaturedCourse } from "@/modules/courses/queries";
 
 const trust = [
-  { icon: BookOpen, label: "Practical courses" },
-  { icon: Download, label: "Offline downloads" },
-  { icon: Award, label: "Digital certificates" },
-  { icon: Users, label: "Mentor support" },
+  { icon: BookOpen, label: "Hands-on courses" },
+  { icon: Download, label: "Learn without internet" },
+  { icon: Award, label: "Get a certificate" },
+  { icon: Users, label: "Help from mentors" },
 ];
 
 const sections = [
-  { href: "/courses", icon: BookOpen, title: "Courses", sub: "Learn and apply" },
-  { href: "/library", icon: FileText, title: "Library", sub: "Read or download" },
-  { href: "/experts", icon: Users, title: "Experts", sub: "Get consultation" },
-  { href: "/partners", icon: Globe, title: "Partners", sub: "Collaborate" },
-  { href: "/innovation", icon: Lightbulb, title: "Innovation", sub: "Local solutions" },
+  { href: "/courses", icon: BookOpen, title: "Courses", sub: "Learn new skills" },
+  { href: "/library", icon: FileText, title: "Library", sub: "Free books and guides" },
+  { href: "/experts", icon: Users, title: "Experts", sub: "Ask an expert for help" },
+  { href: "/partners", icon: Globe, title: "Partners", sub: "Work with us" },
+  { href: "/innovation", icon: Lightbulb, title: "Innovation", sub: "Fix local problems" },
 ];
 
 export default async function HomePage() {
@@ -33,7 +33,7 @@ export default async function HomePage() {
               Skills and knowledge that <span className="text-brand">work for Liberia</span>
             </h1>
             <p className="mt-4 max-w-md text-lg text-paper/80">
-              Practical courses, a digital library, local experts and partners, all in one place.
+              Learn useful skills on your phone, even without internet. Free courses, books and local experts, all in one place.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/courses" size="lg">
@@ -62,7 +62,7 @@ export default async function HomePage() {
 
       {/* Explore */}
       <section className="container-page py-12">
-        <h2 className="text-2xl font-bold">Explore Nexus</h2>
+        <h2 className="text-2xl font-bold">What you can do here</h2>
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {sections.map(({ href, icon: Icon, title, sub }) => (
             <li key={href}>
@@ -91,13 +91,13 @@ export default async function HomePage() {
             </article>
           )}
           <article className="rounded-card bg-brand-tint p-6 sm:p-8">
-            <Badge tone="dark">Local innovation</Badge>
+            <Badge tone="dark">Fix local problems</Badge>
             <h3 className="mt-3 text-2xl font-bold">Community challenges</h3>
             <p className="mt-2 text-ink-muted">
-              Real problems from local communities. Propose a solution, collaborate with experts and partners.
+              Real problems in our communities. Share your idea to fix one, and work on it with experts.
             </p>
             <ButtonLink href="/innovation" className="mt-5">
-              See open challenges
+              See the challenges
             </ButtonLink>
           </article>
         </div>
@@ -106,9 +106,9 @@ export default async function HomePage() {
       {/* Sign-up band */}
       <section className="bg-brand">
         <div className="container-page flex flex-col items-start justify-between gap-4 py-8 sm:flex-row sm:items-center">
-          <p className="font-display text-xl font-bold">Ready to start learning? Create a free account.</p>
+          <p className="font-display text-xl font-bold">Ready to learn? Sign up. It is free.</p>
           <ButtonLink href="/register" variant="dark" size="lg">
-            Join Nexus
+            Sign up free
           </ButtonLink>
         </div>
       </section>

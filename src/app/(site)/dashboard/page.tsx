@@ -77,7 +77,7 @@ async function Dashboard() {
               <ProgressBar value={level.pct} label="Progress to next level" />
             </div>
             <p className="mt-1 text-xs text-subtle">
-              {level.nextXp ? `${level.toNext} XP to level ${level.level + 1}` : "Top level reached. Legendary!"} · Earn XP for
+              {level.nextXp ? `${level.toNext} XP to level ${level.level + 1}` : "Top level reached. Legendary!"} · Earn XP points for
               lessons, quizzes, projects and reviews.
             </p>
           </div>
@@ -249,7 +249,7 @@ async function Dashboard() {
           )}
           <form action={togglePrivateProgressAction} className="mt-4">
             <Button type="submit" variant="secondary" size="sm">
-              {user.privateProgress ? "Show me on the leaderboard" : "Switch to private progress mode"}
+              {user.privateProgress ? "Show me on the leaderboard" : "Hide my progress from others"}
             </Button>
           </form>
         </section>

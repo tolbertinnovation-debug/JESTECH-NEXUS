@@ -44,7 +44,7 @@ export default async function ChallengePage({ params }: Props) {
       {c.status === "OPEN" && (
         <aside id="propose" className="scroll-mt-4">
           <Card className="p-5">
-            <h2 className="text-lg font-bold">Propose a solution</h2>
+            <h2 className="text-lg font-bold">Share your idea</h2>
             <p className="mt-1 mb-4 text-sm text-subtle">Individuals, teams, learners and organisations are welcome.</p>
             <InquiryForm type="SOLUTION" challenges={[{ id: c.id, title: c.title }]} defaultChallengeId={c.id} showOrganisation />
           </Card>

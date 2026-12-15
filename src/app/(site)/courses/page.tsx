@@ -11,7 +11,7 @@ import { formatLabel, levelLabel } from "@/lib/format";
 import { COURSE_CATEGORIES, getCatalog } from "@/modules/courses/queries";
 
 export const metadata: Metadata = {
-  title: "Course catalog",
+  title: "All courses",
   description: "Practical courses in technology, agriculture, education and entrepreneurship.",
 };
 
@@ -23,8 +23,8 @@ export default function CoursesPage({ searchParams }: Props) {
       <section className="border-b border-line bg-mist">
         <div className="container-page flex flex-col gap-4 py-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold">Course catalog</h1>
-            <p className="mt-1 text-subtle">Filter by category, level and format. Every course ends in a practical activity.</p>
+            <h1 className="text-3xl font-bold">All courses</h1>
+            <p className="mt-1 text-subtle">Pick a topic and level. Every course ends with a hands-on task.</p>
           </div>
           <div className="sm:w-80">
             <Suspense fallback={<SearchBox action="/courses" current={{}} placeholder="Search courses" />}>
@@ -127,7 +127,7 @@ async function Catalog({ searchParams }: Props) {
                     <p className="line-clamp-2 text-sm text-ink-muted">{c.summary}</p>
                     <div className="mt-auto flex flex-wrap gap-2 pt-2">
                       <Badge tone="muted">{formatLabel[c.format]}</Badge>
-                      {c.isPilot && <Badge tone="dark">Pilot course</Badge>}
+                      {c.isPilot && <Badge tone="dark">Trial course</Badge>}
                     </div>
                   </div>
                 </Link>

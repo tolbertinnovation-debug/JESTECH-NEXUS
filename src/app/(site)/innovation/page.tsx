@@ -5,7 +5,7 @@ import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui
 import { getInnovation } from "@/modules/directory/queries";
 
 export const metadata: Metadata = {
-  title: "Local innovation and impact",
+  title: "Community challenges",
   description: "Real community challenges, solution proposals, case studies and prototypes.",
 };
 
@@ -16,8 +16,8 @@ export default async function InnovationPage() {
   return (
     <>
       <PageHeader
-        title="Local innovation and impact"
-        intro="Real problems from local communities. Propose a solution and collaborate with experts and partners. Only verified activities and outcomes are reported."
+        title="Community challenges"
+        intro="Real problems in our communities. Share your idea to fix one, and work on it with experts and partners. We only report results we have checked."
       />
       <div className="container-page space-y-10 py-8">
         <section aria-labelledby="open-challenges">
@@ -49,7 +49,7 @@ export default async function InnovationPage() {
                     <p className="mt-2 text-sm text-ink-muted">{c.context}</p>
                     <div className="mt-auto pt-4">
                       <ButtonLink href={`/innovation/challenges/${c.slug}#propose`} size="sm">
-                        Propose a solution
+                        Share your idea
                       </ButtonLink>
                     </div>
                   </Card>
@@ -61,7 +61,7 @@ export default async function InnovationPage() {
 
         <section aria-labelledby="showcase">
           <h2 id="showcase" className="text-xl font-bold">
-            Case studies and prototypes
+            Projects people have built
           </h2>
           {items.length === 0 ? (
             <div className="mt-4">

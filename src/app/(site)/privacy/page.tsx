@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <p>To run your account, track your progress, let mentors review your work, issue certificates and reply to your requests. We do not sell your information.</p>
         <h3>Your choices</h3>
         <ul>
-          <li>Turn on <strong>private progress mode</strong> to keep your points off the class leaderboard.</li>
+          <li>Choose <strong>Hide my progress</strong> on your dashboard to keep your points off the leaderboard.</li>
           <li>Ask us to correct or delete your account and data through the contact page.</li>
           <li>Many resources are public — you only need an account for progress, saved items and submissions.</li>
         </ul>

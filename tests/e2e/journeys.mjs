@@ -246,10 +246,10 @@ const learner = await learnerCtx.newPage();
   await visitor.getByLabel("Describe your problem").fill("Our cassava leaves are yellow and twisted. What should we do?");
   await visitor.getByLabel("Your name").fill("Farmer Group");
   await visitor.getByLabel("Preferred contact").fill("+231 000 0000");
-  await visitor.getByRole("button", { name: "Send inquiry" }).click();
+  await visitor.getByRole("button", { name: "Send request" }).click();
   check(await visible(visitor.getByText(/Please agree/)), "consultation form requires consent");
   await visitor.getByLabel(/I agree/).check();
-  await visitor.getByRole("button", { name: "Send inquiry" }).click();
+  await visitor.getByRole("button", { name: "Send request" }).click();
   await visitor.getByText(/inquiry has been received/).waitFor();
   check(true, "consultation inquiry sent");
 

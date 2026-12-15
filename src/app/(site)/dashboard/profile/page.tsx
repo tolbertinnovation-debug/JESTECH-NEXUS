@@ -70,11 +70,11 @@ async function Profile() {
               <Input id="name" name="name" defaultValue={u.name} required autoComplete="name" />
             </Field>
             {u.accountType === "INSTITUTION" ? (
-              <Field label="Institution name" htmlFor="organisation">
+              <Field label="Organisation name" htmlFor="organisation">
                 <Input id="organisation" name="organisation" defaultValue={u.organisation ?? ""} />
               </Field>
             ) : (
-              <Field label="Professional title" htmlFor="headline" hint="e.g. Agronomist, Software developer, Teacher">
+              <Field label="Job title" htmlFor="headline" hint="e.g. Agronomist, Software developer, Teacher">
                 <Input id="headline" name="headline" defaultValue={u.headline ?? ""} maxLength={120} />
               </Field>
             )}

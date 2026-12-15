@@ -16,7 +16,7 @@ export default function InstructorsPage() {
       <PageHeader
         eyebrow="Who teaches on Nexus"
         title="Instructors"
-        intro="Experts and institutions who publish practical courses for learners across Liberia. Every course is reviewed by JesTech before it goes live."
+        intro="People and organisations who teach courses on Nexus. JesTech checks every course before learners can see it."
       >
         <ButtonLink href="/register?as=expert">Teach on Nexus</ButtonLink>
       </PageHeader>

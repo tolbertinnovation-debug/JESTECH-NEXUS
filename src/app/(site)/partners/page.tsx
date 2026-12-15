@@ -7,7 +7,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { PARTNER_CATEGORIES, getApprovedPartners } from "@/modules/directory/queries";
 
 export const metadata: Metadata = {
-  title: "Partners and institutions",
+  title: "Our partners",
   description: "Institutions, NGOs, companies and communities working with JesTech Nexus.",
 };
 
@@ -16,18 +16,18 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 const areas = [
   "Content partnership",
   "Outreach",
-  "Pilot programme",
+  "Trial programme",
   "Expert contribution",
   "Training support",
-  "Innovation challenge",
+  "Community challenge",
 ] as const;
 
 export default function PartnersPage({ searchParams }: Props) {
   return (
     <>
       <PageHeader
-        title="Partners and institutions"
-        intro="Schools, ministries, NGOs, businesses and communities collaborating on content, outreach, pilots, expertise and programmes."
+        title="Our partners"
+        intro="Schools, government offices, NGOs, businesses and communities that work with us to bring skills to Liberians."
       />
       <div className="container-page grid grid-cols-1 gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <section>
@@ -37,15 +37,14 @@ export default function PartnersPage({ searchParams }: Props) {
           <div className="mt-6 flex gap-3 rounded-card border border-brand bg-brand-tint p-4 text-sm">
             <BadgeCheck className="size-5 shrink-0 text-brand-ink" aria-hidden />
             <p>
-              Organisations appear here only after a relationship is formally agreed. No ministry or institution is
-              shown as a partner without a formal agreement.
+              We only list an organisation here after we both sign an agreement.
             </p>
           </div>
         </section>
         <aside id="partner" className="scroll-mt-4">
           <Card className="p-5">
             <h2 className="text-lg font-bold">Partner with us</h2>
-            <p className="mt-1 mb-4 text-sm text-subtle">Tell us how your organisation would like to collaborate.</p>
+            <p className="mt-1 mb-4 text-sm text-subtle">Tell us how your organisation would like to work with us.</p>
             <InquiryForm type="PARTNERSHIP" subjectOptions={areas} showOrganisation />
           </Card>
         </aside>
@@ -69,7 +68,7 @@ async function PartnerList({ searchParams }: Props) {
       {list.length === 0 ? (
         <div className="mt-6">
           <EmptyState title="Partners will be listed here once agreements are in place">
-            Interested in working together? Use the partnership form.
+            Want to work with us? Fill in the form.
           </EmptyState>
         </div>
       ) : (
