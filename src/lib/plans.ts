@@ -14,7 +14,7 @@ export const PLANS = {
     period: "/month",
     courseLimit: Infinity,
     blurb: "For active instructors",
-    features: ["Unlimited courses", "Priority course review", "Featured on the instructors list", "Everything in Free"],
+    features: ["Unlimited courses", "Your courses checked first", "Shown first on the teachers list", "Everything in Free"],
   },
 } as const;
 
@@ -22,7 +22,7 @@ export const INSTITUTION_PLAN = {
   name: "Institution",
   price: "Let's talk",
   blurb: "Schools, NGOs and companies",
-  features: ["Unlimited courses for your team", "Your logo on every course", "Learner progress reports", "Onboarding support"],
+  features: ["Unlimited courses for your team", "Your logo on every course", "Learner progress reports", "Help getting started"],
 };
 
 export type PlanKey = keyof typeof PLANS;

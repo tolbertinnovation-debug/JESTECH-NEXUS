@@ -161,7 +161,7 @@ export default async function LessonPage({ params }: Props) {
             >
               <span>
                 <span className="eyebrow">Last lesson</span>
-                <span className="mt-1 block font-display text-lg font-semibold">Back to the course and its practical activity</span>
+                <span className="mt-1 block font-display text-lg font-semibold">Back to the course and its hands-on task</span>
               </span>
               <ArrowRight className="size-5 shrink-0" aria-hidden />
             </Link>

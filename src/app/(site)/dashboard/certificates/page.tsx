@@ -23,7 +23,7 @@ async function Certificates() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Certificates</h1>
       <p className="text-sm text-subtle">
-        Certificates are issued automatically when you finish every lesson and a mentor approves your project.
+        You get a certificate when you finish every lesson and a mentor approves your project.
       </p>
       {list.length === 0 ? (
         <EmptyState title="No certificates yet">Keep going — you are closer than you think.</EmptyState>

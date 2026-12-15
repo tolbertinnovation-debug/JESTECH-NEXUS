@@ -11,12 +11,12 @@ const links: SideLink[] = [
   { href: "/dashboard", label: "Overview", icon: "LayoutDashboard", exact: true },
   { href: "/dashboard/messages", label: "Messages", icon: "MessageCircle" },
   { href: "/dashboard/notifications", label: "Notifications", icon: "Bell" },
-  { href: "/dashboard/submissions", label: "Submissions", icon: "PenLine" },
+  { href: "/dashboard/submissions", label: "My projects", icon: "PenLine" },
   { href: "/dashboard/certificates", label: "Certificates", icon: "Award" },
   { href: "/dashboard/saved", label: "Saved items", icon: "Download" },
   { href: "/dashboard/profile", label: "Profile", icon: "UserRound" },
-  { href: "/dashboard/verification", label: "Verification", icon: "BadgeCheck" },
-  { href: "/dashboard/billing", label: "Billing", icon: "CreditCard" },
+  { href: "/dashboard/verification", label: "Verify my ID", icon: "BadgeCheck" },
+  { href: "/dashboard/billing", label: "Plans & payment", icon: "CreditCard" },
   { href: "/dashboard/settings", label: "Settings", icon: "Settings" },
 ];
 

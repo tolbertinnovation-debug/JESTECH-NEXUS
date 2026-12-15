@@ -6,7 +6,7 @@ import { VerificationForm } from "@/components/verification-form";
 import { requireUser } from "@/lib/auth";
 import { latestVerification } from "@/modules/accounts/queries";
 
-export const metadata: Metadata = { title: "Identity verification" };
+export const metadata: Metadata = { title: "Verify your ID" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -26,10 +26,10 @@ async function Verification({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Identity verification</h1>
+        <h1 className="text-2xl font-bold">Verify your ID</h1>
         <p className="max-w-2xl text-sm text-subtle">
-          Verified instructors and learners get a badge on their profile, so learners and partners know who they&apos;re working
-          with. Verification is optional for learners and recommended for anyone who teaches.
+          Get a verified badge on your profile, so people know you are real. It is optional for learners and
+          recommended for anyone who teaches.
         </p>
       </div>
       {user.verifiedAt ? (

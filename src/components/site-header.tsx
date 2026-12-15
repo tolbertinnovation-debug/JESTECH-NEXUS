@@ -106,7 +106,7 @@ const footerColumns = [
     title: "Learn",
     links: [
       ["/courses", "Courses"],
-      ["/library", "Digital library"],
+      ["/library", "Library"],
       ["/offline", "Saved on this device"],
       ["/leaderboard", "Leaderboard"],
       ["/register?as=expert", "Teach on Nexus"],
@@ -160,8 +160,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-paper/10">
         <p className="container-page py-5 text-xs text-paper/55">
-          JesTech Nexus · Built mobile-first for low-bandwidth connections. Lessons and files can be saved for offline
-          use.
+          JesTech Nexus · Made for phones and slow internet. Save lessons and files to use them offline.
         </p>
       </div>
     </footer>

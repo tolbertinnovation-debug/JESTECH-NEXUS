@@ -15,8 +15,8 @@ import {
 import { downloadHref } from "@/lib/storage";
 
 export const metadata: Metadata = {
-  title: "Digital library",
-  description: "Search books, guides, manuals, notes and videos. Read online or download for offline use.",
+  title: "Library",
+  description: "Free books, guides and videos. Read online or download to use without internet.",
 };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -26,13 +26,12 @@ export default function LibraryPage({ searchParams }: Props) {
     <>
       <section className="bg-ink text-paper">
         <div className="container-page py-10">
-          <h1 className="text-3xl font-bold">Digital library</h1>
+          <h1 className="text-3xl font-bold">Library</h1>
           <p className="mt-2 max-w-2xl text-paper/80">
-            Every resource shows its source, licence and file size. Read online, or download permitted files for
-            offline use.
+            Free books, guides and videos. Read them online, or download them to use without internet.
           </p>
           <div className="mt-5 max-w-2xl">
-            <Suspense fallback={<SearchBox action="/library" current={{}} placeholder="Search books, guides, manuals, notes and videos" dark />}>
+            <Suspense fallback={<SearchBox action="/library" current={{}} placeholder="Search books, guides and videos" dark />}>
               <LibrarySearch searchParams={searchParams} />
             </Suspense>
           </div>
@@ -47,7 +46,7 @@ export default function LibraryPage({ searchParams }: Props) {
 
 async function LibrarySearch({ searchParams }: Props) {
   const current = flatParams(await searchParams);
-  return <SearchBox action="/library" current={current} placeholder="Search books, guides, manuals, notes and videos" dark />;
+  return <SearchBox action="/library" current={current} placeholder="Search books, guides and videos" dark />;
 }
 
 async function LibraryResults({ searchParams }: Props) {
@@ -63,9 +62,9 @@ async function LibraryResults({ searchParams }: Props) {
         <FilterGroup label="Language" name="language" base="/library" current={current} options={languages.map((v) => ({ value: v, label: v }))} />
         <div className="rounded-card border border-brand bg-brand-tint p-4 text-sm">
           <p className="flex items-center gap-2 font-semibold">
-            <Signal className="size-4" aria-hidden /> Low-data friendly
+            <Signal className="size-4" aria-hidden /> Saves your data
           </p>
-          <p className="mt-1 text-ink-muted">Compressed files, with sizes shown before you download.</p>
+          <p className="mt-1 text-ink-muted">Files are small, and you see the size before you download.</p>
         </div>
       </aside>
 

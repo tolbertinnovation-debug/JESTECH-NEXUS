@@ -28,11 +28,11 @@ export const levelLabel = {
   INTERMEDIATE: "Intermediate",
   ADVANCED: "Advanced",
 } as const;
-export const formatLabel = { ONLINE: "Online", HYBRID: "Hybrid", OFFLINE_GUIDE: "Offline guide" } as const;
+export const formatLabel = { ONLINE: "Online", HYBRID: "Online + in person", OFFLINE_GUIDE: "Offline guide" } as const;
 export const licenceLabel = {
-  OWNED: "Owned by JesTech",
-  PERMISSION: "Permission granted",
-  OPEN_LICENCE: "Open licence",
+  OWNED: "Made by JesTech",
+  PERMISSION: "Shared with permission",
+  OPEN_LICENCE: "Free to share",
 } as const;
 
 export function percent(done: number, total: number): number {

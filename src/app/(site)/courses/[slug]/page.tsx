@@ -57,7 +57,7 @@ export default async function CoursePage({ params }: Props) {
               <Badge tone="tint">
                 {course.category === "Agriculture" ? "Agriculture and livelihoods" : course.category}
               </Badge>
-              {course.isPilot && <Badge tone="brand">Pilot course</Badge>}
+              {course.isPilot && <Badge tone="brand">Trial course</Badge>}
             </div>
             <h1 className="mt-3 text-3xl font-bold sm:text-4xl">{course.title}</h1>
             <p className="mt-3 max-w-2xl text-paper/80">{course.audience}</p>
@@ -115,7 +115,7 @@ export default async function CoursePage({ params }: Props) {
 
           {course.activities[0] && (
             <Card className="mt-6 p-5">
-              <p className="eyebrow">Practical activity</p>
+              <p className="eyebrow">Hands-on task</p>
               <h3 className="mt-1 text-lg font-bold">{course.activities[0].title}</h3>
               <p className="mt-2 text-ink-muted">{course.activities[0].prompt}</p>
               <ButtonLink href={`/dashboard/submissions?course=${course.id}`} variant="secondary" className="mt-4">
@@ -163,7 +163,7 @@ export default async function CoursePage({ params }: Props) {
             <p className="mt-2 text-sm text-ink-muted">{course.outcomes}</p>
           </Card>
           <Card className="p-5">
-            <h2 className="font-display font-semibold">Resources</h2>
+            <h2 className="font-display font-semibold">Files for this course</h2>
             <ul className="mt-2 space-y-2 text-sm">
               {course.guide && (
                 <li className="flex items-center gap-2">
@@ -283,7 +283,7 @@ function EnrolBox({
           </ButtonLink>
         ) : pct === 100 && course.activities[0] ? (
           <ButtonLink href={`/dashboard/submissions?course=${course.id}`} className="w-full">
-            {state.submission === "SUBMITTED" ? "Project sent: awaiting review" : "Submit your final project"}
+            {state.submission === "SUBMITTED" ? "Project sent: a mentor will check it soon" : "Submit your final project"}
           </ButtonLink>
         ) : (
           next && (

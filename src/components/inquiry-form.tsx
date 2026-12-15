@@ -13,14 +13,14 @@ const copy: Record<InquiryType, { subject: string; message: string; placeholder:
     subject: "Subject area",
     message: "Describe your problem",
     placeholder: "Tell us what you need help with",
-    submit: "Send inquiry",
+    submit: "Send request",
     done: "Thank you. Your inquiry has been received and our team will follow up.",
   },
   PARTNERSHIP: {
-    subject: "Collaboration area",
+    subject: "How you want to work with us",
     message: "How would you like to work together?",
     placeholder: "Tell us about your organisation and the collaboration you have in mind",
-    submit: "Send partnership inquiry",
+    submit: "Send request",
     done: "Thank you. Our team will review your partnership inquiry and follow up.",
   },
   CONTACT: {
@@ -85,7 +85,7 @@ export function InquiryForm({
       {experts && experts.length > 0 && (
         <Field label="Expert (optional)" htmlFor={id("expert")}>
           <Select id={id("expert")} name="expertId" defaultValue={defaultExpertId ?? ""}>
-            <option value="">Any suitable expert</option>
+            <option value="">Any expert</option>
             {experts.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name} — {x.title}

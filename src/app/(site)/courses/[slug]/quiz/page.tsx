@@ -69,7 +69,7 @@ async function Quiz({ params, searchParams }: Props) {
           <p className="mt-1 text-sm text-ink-muted">
             {attempt.passed
               ? `+${POINTS.quizPass} XP${perfect ? ` and the Quiz ace badge` : ""}. Next: submit your final project.`
-              : "Review the explanations below, revisit the lessons, then try again."}
+              : "Read the explanations below, look at the lessons again, then try again."}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {attempt.passed ? (
@@ -111,7 +111,7 @@ async function Quiz({ params, searchParams }: Props) {
           })}
         </ol>
         {!attempt.passed && (
-          <p className="text-xs text-subtle">Correct answers are shown once you pass, so the quiz still checks what you know.</p>
+          <p className="text-xs text-subtle">You will see the right answers after you pass.</p>
         )}
       </div>
     );
